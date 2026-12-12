@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { resolve } from 'node:path'
 import { Resvg } from '@resvg/resvg-js'
 import { launch } from './launch.mjs'
+import { median } from './metrics.mjs'
 
 // Fixed 4K input, real Electron windows, isolated profile and in-memory clipboard.
 // Report timings rather than asserting absolute thresholds on different machines.
@@ -12,6 +13,8 @@ const profile = mkdtempSync(resolve('.test-data/perf-'))
 const shots = resolve(profile, 'shots')
 const output = resolve(profile, 'saved.png')
 const source = resolve(profile, 'source.png')
+// The v0.2.0 release eagerly loaded all 30 thumbnails and collapsed its grid.
+const baseline = process.argv.includes('--baseline')
 const now = () => performance.now()
 const elapsed = (start) => Math.round(now() - start)
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -37,11 +40,14 @@ async function startup() {
     )
     const visible = elapsed(start)
     const requested = await home.locator('.thumb img[src]').count()
-    assert.ok(requested > 0 && requested < 30, 'Offscreen images should remain unloaded')
-    assert.ok(
-      await home.locator('.grid').evaluate((grid) => grid.scrollHeight > grid.clientHeight),
-      'History should scroll',
-    )
+    assert.ok(requested > 0, 'The first visible row should load')
+    if (!baseline) {
+      assert.ok(requested < 30, 'Offscreen images should remain unloaded')
+      assert.ok(
+        await home.locator('.grid').evaluate((grid) => grid.scrollHeight > grid.clientHeight),
+        'History should scroll',
+      )
+    }
     // Scroll through all rows to cover lazy loading, including the last partial row.
     await home.evaluate(async () => {
       const grid = document.querySelector('.grid')
@@ -70,12 +76,31 @@ async function startup() {
   }
 }
 
+async function openEditor(app, home, fn) {
+  const win = app.waitForEvent('window', { timeout: 10000 })
+  const t = now()
+  await home.evaluate(fn)
+  const w = await win
+  await w.waitForSelector('.toolrow')
+  return [w, elapsed(t)]
+}
+
+async function closeEditor(w, key) {
+  const closed = w.waitForEvent('close', { timeout: 10000 })
+  const t = now()
+  await w.keyboard.press(key).catch((e) => {
+    if (!/closed/i.test(e.message)) throw e
+  })
+  await closed
+  return elapsed(t)
+}
+
 async function edits() {
   const { app, home, shutdown } = await launch(undefined, profile)
   try {
     await home.waitForSelector('.capture', { timeout: 30000 })
     await home.evaluate(() => window.shot.configure({ saveCopy: true }))
-    await app.evaluate(
+    const probe = await app.evaluateHandle(
       (
         { nativeImage, dialog, clipboard, systemPreferences, desktopCapturer, screen },
         { source, output },
@@ -83,8 +108,9 @@ async function edits() {
         const image = nativeImage.createFromPath(source)
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [source] })
         dialog.showSaveDialog = async () => ({ canceled: false, filePath: output })
+        let clipboardBytes = 0
         clipboard.write = async (items) => {
-          globalThis.clip = await items[0].getType('image/png')
+          clipboardBytes = (await items[0].getType('image/png')).size
         }
         systemPreferences.getMediaAccessStatus = () => 'granted'
         desktopCapturer.getSources = async () =>
@@ -92,38 +118,29 @@ async function edits() {
             .getAllDisplays()
             .map((d) => ({ id: 'screen:' + d.id + ':0', display_id: String(d.id), thumbnail: image }))
         let last = performance.now()
-        globalThis.gap = 0
+        let gap = 0
         setInterval(() => {
           const t = performance.now()
-          globalThis.gap = Math.max(globalThis.gap, t - last)
+          gap = Math.max(gap, t - last)
           last = t
         }, 5).unref()
+        return {
+          reset() {
+            clipboardBytes = 0
+            gap = 0
+            last = performance.now()
+          },
+          read: () => ({ gap: Math.round(gap), clipboardBytes }),
+        }
       },
       { source, output },
     )
     const stats = []
     for (let i = 0; i < 5; i++) {
-      const open = async (fn) => {
-        const win = app.waitForEvent('window', { timeout: 10000 })
-        const t = now()
-        await home.evaluate(fn)
-        const w = await win
-        await w.waitForSelector('.toolrow')
-        return [w, elapsed(t)]
-      }
-      const close = async (w, key) => {
-        const closed = w.waitForEvent('close', { timeout: 10000 })
-        const t = now()
-        await w.keyboard.press(key).catch((e) => {
-          if (!/closed/i.test(e.message)) throw e
-        })
-        await closed
-        return elapsed(t)
-      }
-      const [overlay, screen] = await open(() => window.shot.start('full'))
-      await close(overlay, 'Escape')
+      const [overlay, screen] = await openEditor(app, home, () => window.shot.start('full'))
+      await closeEditor(overlay, 'Escape')
       await delay(100)
-      const [editor, open4K] = await open(() => window.shot.open())
+      const [editor, open4K] = await openEditor(app, home, () => window.shot.open())
       assert.equal(await editor.locator('.measure').innerText(), '3840 × 2160')
       await editor.keyboard.press('r')
       const box = await editor.locator('.source').boundingBox()
@@ -131,22 +148,18 @@ async function edits() {
       await editor.mouse.down()
       await editor.mouse.move(box.x + 0.6 * box.width, box.y + 0.6 * box.height)
       await editor.mouse.up()
-      await app.evaluate(() => {
-        globalThis.gap = 0
-      })
-      const save4K = await close(editor, 'Control+s')
+      await probe.evaluate((p) => p.reset())
+      const save4K = await closeEditor(editor, 'Control+s')
       await delay(150)
-      const gap = await app.evaluate(() => Math.round(globalThis.gap))
-      const size = await app.evaluate(() => globalThis.clip.size)
-      assert.ok(size > 0 && readFileSync(output).length > 0)
+      const { gap, clipboardBytes } = await probe.evaluate((p) => p.read())
+      assert.ok(clipboardBytes > 0 && readFileSync(output).length > 0)
       stats.push({ screen, open4K, save4K, gap })
     }
+    await probe.dispose()
     console.table(stats)
     console.log(
       'Median ms',
-      Object.fromEntries(
-        Object.keys(stats[0]).map((k) => [k, stats.map((row) => row[k]).sort((a, b) => a - b)[2]]),
-      ),
+      Object.fromEntries(Object.keys(stats[0]).map((k) => [k, median(stats.map((row) => row[k]))])),
     )
   } finally {
     await shutdown()

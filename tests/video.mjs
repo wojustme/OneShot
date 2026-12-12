@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { launch } from './launch.mjs'
 import { actions } from './actions.mjs'
+import { startWorkingSetSample } from './metrics.mjs'
 
 const { app, home, shutdown } = await launch(process.argv[2])
 const { next, closing } = actions(app)
@@ -79,28 +80,14 @@ try {
   const save = panel.getByText('保存视频')
   await save.waitFor()
   console.log('Static source canvas draws', await panel.evaluate(() => window.paints))
-  await app.evaluate(({ app }) => {
-    const sample = () =>
-      app
-        .getAppMetrics()
-        .filter((p) => ['Browser', 'Tab'].includes(p.type))
-        .reduce((n, p) => n + p.memory.workingSetSize, 0)
-    globalThis.base = sample()
-    globalThis.peak = globalThis.base
-    globalThis.sampleTimer = setInterval(() => {
-      globalThis.peak = Math.max(sample(), globalThis.peak)
-    }, 10)
-  })
+  const stopSampling = await startWorkingSetSample(app, { intervalMs: 10, types: ['Browser', 'Tab'] })
   await save.click()
   await save.waitFor()
   assert.equal(existsSync(path), false)
   await closing(panel, () => save.click())
   console.log(
     'Peak sampled main + renderer working set increase during cancel + save (MiB)',
-    await app.evaluate(() => {
-      clearInterval(globalThis.sampleTimer)
-      return Math.round((globalThis.peak - globalThis.base) / 1024)
-    }),
+    await stopSampling(),
   )
   const data = readFileSync(path)
   const size = 1024 * 1024

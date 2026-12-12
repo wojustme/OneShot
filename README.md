@@ -1,17 +1,25 @@
-# OneShot
+# <img src="assets/logo.svg" width="36" alt=""> OneShot
 
 [![构建与发布](https://github.com/wojustme/OneShot/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/wojustme/OneShot/actions/workflows/release.yml)
 [![最新版本](https://img.shields.io/github/v/release/wojustme/OneShot?label=下载)](https://github.com/wojustme/OneShot/releases/latest)
 
-OneShot 是一款在 macOS 和 Windows 上运行的中文截图工具。按 **Ctrl + 1**，用鼠标拖出选区。松开后可以标注，按 **Enter** 复制，或用 **Ctrl + 2** 把剪贴板中的图片或文字贴到桌面上。按 **Ctrl + 3** 临时隐藏全部贴图，再按一次恢复。
+OneShot 是一款适用于 **macOS 和 Windows** 的中文截图工具。可以框选屏幕、标注图片、拼接长截图，也可以把图片和文字置顶在桌面上。截图、录屏和文字识别都在本机完成。
 
-[下载最新安装包](https://github.com/wojustme/OneShot/releases/latest) · [常用快捷键](#截图和标注) · [开发与发布](READMD.md) · [反馈问题](https://github.com/wojustme/OneShot/issues)
+[下载正式版](https://github.com/wojustme/OneShot/releases/latest) · [快捷键](#截图和标注) · [性能测试](docs/performance.md) · [开发与发布](READMD.md) · [反馈问题](https://github.com/wojustme/OneShot/issues)
 
 ![OneShot 主窗口](docs/home.png)
 
+## 第一次截图
+
+1. 按 **Ctrl + 1**，拖动鼠标框选区域。单击可选中当前整屏。
+2. 松开鼠标后，按 **A** 画箭头或 **M** 打马赛克。标注完成后，按 **Enter** 复制截图。
+3. 按 **Ctrl + 2** 将剪贴板中的图片或文字贴到桌面。按 **Ctrl + 3** 隐藏全部贴图，再按一次恢复。
+
+这三个全局快捷键在 macOS 和 Windows 上默认都用 **Ctrl**，可在「偏好设置」中修改。
+
 ## 安装与启动
 
-在 [Releases](https://github.com/wojustme/OneShot/releases/latest) 的 **Assets** 中选择对应安装包。版本号会随发布更新。
+在 [Releases](https://github.com/wojustme/OneShot/releases/latest) 的 **Assets** 中选择对应安装包。要试用主分支上的改动，可在 [Actions](https://github.com/wojustme/OneShot/actions/workflows/release.yml?query=branch%3Amain) 打开成功的构建，下载对应的 `OneShot-DMG` 或 `OneShot-EXE` 并解压。
 
 | 系统 | 下载文件 | 安装方法 |
 | --- | --- | --- |
@@ -21,7 +29,7 @@ OneShot 是一款在 macOS 和 Windows 上运行的中文截图工具。按 **Ct
 Mac 包使用临时签名，尚未通过 Apple 公证。Windows 安装包未进行代码签名，系统可能提示来源未验证。请从本仓库下载，可用同一版本的 `SHA256SUMS.txt` [校验文件](READMD.md#校验安装包)。
 
 - **首次截图** · macOS 提示时，在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」中允许 OneShot，再退出并重新打开。开发运行时可能显示为 Electron。只标注本地图片无需录屏权限。
-- **常驻与退出** · 关闭主窗口后，快捷键仍可用。从 macOS 菜单栏或 Windows 系统托盘打开主窗口、截图、贴图或退出。右上角的键盘和设置按钮可以修改快捷键。
+- **常驻与退出** · 关闭主窗口后，快捷键仍可用。从 macOS 菜单栏或 Windows 系统托盘打开主窗口、截图、贴图或退出。
 
 ## 常见用法
 
@@ -65,6 +73,20 @@ Mac 包使用临时签名，尚未通过 Apple 公证。Windows 安装包未进�
 
 复制、保存或贴图完成时，默认在用户数据目录的 `shots` 子目录保留最近 30 张 PNG。可在「偏好设置」中关闭新增记录，在首页单独移除或清空已有记录。清空记录不影响自己另存的文件。历史图片中的标注已与像素合并，可以继续加标注。文字贴图不写入图片历史。截图、录屏与 OCR 均在本机处理，当前版本未接入在线翻译。
 
+## 性能实测
+
+在同一台 Apple M3 Pro Mac 上，对比 [`v0.2.0`](https://github.com/wojustme/OneShot/releases/tag/v0.2.0) 和主分支的 [`4bb5086`](https://github.com/wojustme/OneShot/commit/4bb5086bac192afae1f5c1635657ff721f383a4b)。这些优化已合入主分支，`v0.2.0` 安装包仍为优化前的版本。
+
+| 典型操作 | v0.2.0 | 4bb5086 |
+| --- | ---: | ---: |
+| 有 30 张 4K 历史截图时启动到首页可用 | 1,660 ms | 494 ms |
+| 两块高分屏截图均完成解码 | 2,009 ms | 1,007 ms |
+| 打开 4K PNG 进入编辑器 | 236 ms | 161 ms |
+| 标注后保存，同时复制并写入历史 | 185 ms | 73 ms |
+| 保存约 64 MiB 模拟录屏时的内存峰值增量 | 358 MiB | 110 MiB |
+
+双屏截图更快，但该场景的内存峰值增量从 657 MiB 升到了 694 MiB。以上数据仅代表本次 macOS 测试。完整的[逐轮数据、测量方法与复测命令](docs/performance.md)包含两种内存统计口径和 Windows 验证范围。
+
 ## 从源码启动
 
 安装 Node.js 24 和 npm。macOS 还需要含 Swift 编译器的 Xcode 命令行工具。在项目根目录运行以下命令。
@@ -74,7 +96,7 @@ npm ci
 npm start
 ```
 
-[开发与发布指南](READMD.md) 包含代码结构、测试方式、本地打包和 GitHub Actions 发布步骤。
+运行 `npm test` 检查类型、构建应用并执行单元测试。用 `npm run test:perf` 复测启动、编辑和录屏保存。更多测试、本地打包和 Actions 发布步骤见[开发与发布指南](READMD.md)。
 
 ## 设计参考
 

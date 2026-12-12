@@ -1,6 +1,6 @@
 # OneShot 开发与发布指南
 
-[使用说明与快捷键](README.md) · [GitHub Actions](https://github.com/wojustme/OneShot/actions/workflows/release.yml) · [已发布版本](https://github.com/wojustme/OneShot/releases)
+[使用说明与快捷键](README.md) · [性能测试记录](docs/performance.md) · [GitHub Actions](https://github.com/wojustme/OneShot/actions/workflows/release.yml) · [已发布版本](https://github.com/wojustme/OneShot/releases)
 
 ## 准备环境
 
@@ -37,20 +37,18 @@ npm start
 | 命令 | 检查范围 |
 | --- | --- |
 | `npm run format` / `npm run format:check` | 写入格式 / 仅检查源码、测试和构建脚本 |
-| `npm test` | TypeScript 类型检查、构建、裁剪和缩放坐标、拼接匹配、窗口合图测试 |
+| `npm test` | TypeScript 类型检查、构建、裁剪与缩放、拼接匹配、窗口合图、分块写入和中断保护 |
 | `npm run test:ui` | 用隔离配置和测试图片验证标注、OCR、复制、保存、历史、贴图、合图与美化导出 |
 | `npm run test:perf` | 在临时目录生成 30 张 4K 测试图和 64 MiB 模拟录屏，记录首页、图片打开及保存耗时，检查分块保存时的内存和文件内容 |
 | `npm run test:displays` | 调用真实屏幕采集，检查显示器、选区与像素尺寸 |
 | `npm run test:sessions` | 在主屏打开临时窗口，测试滚动拼接与短录屏 |
-| `node tests/packaged.mjs "可执行文件路径"` | 启动打包后的应用，检查版本、OCR 资源和图片编辑器 |
+| `node tests/packaged.mjs "可执行文件路径"` | 启动打包后的应用，检查版本、OCR 资源、图片编辑器和截图颜色通道 |
 
 界面测试需要图形桌面，OCR 测试需要英文识别能力。真实屏幕测试另需系统授权，请保持测试窗口可见。CI 的安装验证使用随应用提供的插画，无需屏幕录制权限。
 
 ### 如何复测性能
 
-在同一台机器上依次运行待比较的两个版本。`test:perf` 用模拟的屏幕、剪贴板和文件对话框。它分别记录首页可用、首屏缩略图就绪和滚动浏览全部 30 张预览的耗时，再报告五轮截图、打开 4K 图和标注后保存的中位耗时。保存时同步复制并写入历史。`gap` 是保存时主进程 5 毫秒定时器的最大回调间隔。
-
-录屏测试先取消保存，再重试并逐字节核对输出。内存读数是采样期间进程工作集总和相对操作前的最大增量，包含重复计算的共享内存，仅用于同机对照。实际双屏和录屏表现分别用 `test:displays`、`test:sessions` 验证。测试不会上传图片、视频或统计数据。
+在图形桌面中运行 `npm run test:perf`。测试使用独立的临时目录、模拟屏幕和测试剪贴板。对照旧版本时请使用同一套测试脚本，详见[性能测试记录中的复测步骤](docs/performance.md#复测步骤)。实测桌面采集和真实录屏请分别运行 `npm run test:displays` 和 `npm run test:sessions`。
 
 ## 本地打包
 
