@@ -1,0 +1,122 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.format }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: mac
+            format: DMG
+            suffix: mac-universal.dmg
+          - runner: windows-2025
+            platform: win
+            format: EXE
+            suffix: win-x64-Setup.exe
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check version and determine output path
+        id: package
+        shell: bash
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Expected tag v$version"
+            exit 1
+          fi
+          echo "file=release/v$version/OneShot-$version-${{ matrix.suffix }}" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run package:${{ matrix.platform }}
+      - name: Verify DMG and launch the universal app
+        if: runner.os == 'macOS'
+        env:
+          INSTALLER: ${{ steps.package.outputs.file }}
+        run: |
+          hdiutil verify "$INSTALLER"
+          mount=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$INSTALLER"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/OneShot.app"
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/OneShot" -verify_arch arm64 x86_64
+          lipo "$app/Contents/Resources/ocr-mac" -verify_arch arm64 x86_64
+          node tests/packaged.mjs "$app/Contents/MacOS/OneShot"
+      - name: Install EXE and launch OneShot
+        if: runner.os == 'Windows'
+        env:
+          INSTALLER: ${{ steps.package.outputs.file }}
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:RUNNER_TEMP 'OneShot'
+          $setup = Start-Process -FilePath (Resolve-Path $env:INSTALLER) -ArgumentList '/S', '/currentuser', "/D=$destination" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
+          node tests/packaged.mjs (Join-Path $destination 'OneShot.exe')
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OneShot-${{ matrix.format }}
+          path: ${{ steps.package.outputs.file }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: OneShot-*
+          path: installers
+          merge-multiple: true
+      - name: Check both packages and publish
+        working-directory: installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          version=${GITHUB_REF_NAME#v}
+          dmg="OneShot-$version-mac-universal.dmg"
+          exe="OneShot-$version-win-x64-Setup.exe"
+          test -s "$dmg" && test -s "$exe" || exit 1
+          sha256sum "$dmg" "$exe" > SHA256SUMS.txt
+          notes="../docs/releases/$GITHUB_REF_NAME.md"
+          options=(--generate-notes)
+          if [[ -s "$notes" ]]; then options=(--notes-file "$notes"); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "OneShot $GITHUB_REF_NAME" "${options[@]}" "$dmg" "$exe" SHA256SUMS.txt

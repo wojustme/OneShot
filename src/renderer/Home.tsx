@@ -1,0 +1,317 @@
+import { useEffect, useState } from 'react'
+import {
+  AppWindow,
+  Check,
+  ChevronDown,
+  ClipboardPaste,
+  Copy,
+  Download,
+  FolderOpen,
+  Eye,
+  EyeOff,
+  History,
+  ImagePlus,
+  Keyboard,
+  Minus,
+  Monitor,
+  MousePointer2,
+  Pin,
+  Scan,
+  Settings2,
+  Timer,
+  Trash2,
+  X,
+} from 'lucide-react'
+import type { Api, State } from '../shared/model'
+import { api, close, Keys, Modal, mod, useNotice } from './common'
+import { Settings } from './Settings'
+
+type Panel = 'settings' | 'keys' | 'clear' | 'permission' | 'delay' | null
+export function Home() {
+  const [state, update] = useState<State>()
+  const [panel, set] = useState<Panel>(null)
+  const [dragging, drag] = useState(false)
+  const { toast, notice, run } = useNotice()
+  const dismiss = () => set(null)
+  const reload = async () => update(await api.state())
+  useEffect(() => {
+    void run(reload)
+    return api.listen((s) => {
+      if (s.kind === 'pins') update((prev) => (prev ? { ...prev, pins: s.pins } : prev))
+      if (s.kind === 'refresh') void run(reload)
+      if (s.kind === 'settings') set('settings')
+      if (s.kind === 'notice') {
+        if (s.permission) set('permission')
+        else notice(s.message)
+      }
+    })
+  }, [])
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape' && panel === 'delay') dismiss()
+      if (panel) return
+      if (e.ctrlKey || e.metaKey) {
+        if (e.code === 'KeyV') {
+          e.preventDefault()
+          void run(() => api.paste(false))
+        }
+        if (e.code === 'KeyO') {
+          e.preventDefault()
+          void run(api.open)
+        }
+        if (e.code === 'Comma') {
+          e.preventDefault()
+          set('settings')
+        }
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [panel])
+  const file = async (f?: File) => {
+    drag(false)
+    if (!f || !['image/png', 'image/jpeg'].includes(f.type)) return notice('请拖入 PNG 或 JPEG 图片')
+    if (f.size > 128 * 1024 * 1024) return notice('图片文件请控制在 128 MB 以内')
+    await api.edit(new Uint8Array(await f.arrayBuffer()))
+  }
+  const history = (id: string, action: Parameters<Api['history']>[1]) =>
+    run(async () => {
+      const ok = await api.history(id, action)
+      if (ok && action === 'copy') notice('已复制图片')
+      if (ok && action === 'save') notice('已保存图片')
+      if (action === 'delete' || action === 'clear') await reload()
+    })
+  if (!state) return <>{toast}</>
+  const { prefs, items, conflicts } = state
+  const title = conflicts.length ? '快捷键被占用，请修改' : '键盘快捷键'
+  return (
+    <main
+      className="home"
+      onDragOver={(e) => {
+        e.preventDefault()
+        drag(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.relatedTarget) drag(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        void run(() => file(e.dataTransfer.files[0]))
+      }}
+    >
+      <header className="titlebar">
+        <div className="brand">
+          <img src="logo.svg" alt="" />
+          OneShot
+        </div>
+        <div className="head-actions">
+          {state.pins.count > 0 && (
+            <button
+              className="toggle-pins"
+              aria-label={state.pins.hidden ? '显示全部贴图' : '隐藏全部贴图'}
+              title={(state.pins.hidden ? '显示全部贴图  ' : '隐藏全部贴图  ') + prefs.toggleKey}
+              onClick={() => run(api.togglePins)}
+            >
+              {state.pins.hidden ? <EyeOff /> : <Eye />} {state.pins.count} 张贴图
+            </button>
+          )}
+          <button
+            title={title}
+            aria-label="键盘快捷键"
+            className={'icon ' + (conflicts.length ? 'conflict' : '')}
+            onClick={() => set('keys')}
+          >
+            <Keyboard />
+          </button>
+          <button title="偏好设置" aria-label="偏好设置" className="icon" onClick={() => set('settings')}>
+            <Settings2 />
+          </button>
+          {!api.mac && (
+            <>
+              <i />
+              <button className="icon" aria-label="最小化" onClick={() => api.window('minimize')}>
+                <Minus />
+              </button>
+              <button className="icon" aria-label="关闭" onClick={close}>
+                <X />
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+      <section className="hero">
+        <div className="frame">
+          {[1, 2, 3, 4].map((i) => (
+            <i key={i} />
+          ))}
+          <MousePointer2 />
+        </div>
+        <h1>区域截图</h1>
+        <p>拖动框选屏幕区域，松开后即可标注</p>
+        <button className="primary capture" onClick={() => run(() => api.start('area'))}>
+          <Scan />
+          开始截图{!conflicts.includes(prefs.captureKey) && <Keys value={prefs.captureKey} />}
+        </button>
+      </section>
+      <nav className="actions">
+        <button onClick={() => run(() => api.start('window'))}>
+          <AppWindow />
+          窗口截图
+        </button>
+        <button onClick={() => run(() => api.start('full'))}>
+          <Monitor />
+          全屏截图
+        </button>
+        <div className="delay">
+          <button onClick={() => set(panel === 'delay' ? null : 'delay')}>
+            <Timer />
+            延时截图
+            <ChevronDown />
+          </button>
+          {panel === 'delay' && (
+            <>
+              <div className="catch" onClick={dismiss} />
+              <div className="popover">
+                {[3, 5, 10].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => {
+                      dismiss()
+                      void run(() => api.start('area', n))
+                    }}
+                  >
+                    <Timer />
+                    {n} 秒后截图
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <button
+          title={'贴出剪贴板中的图片或文字  ' + prefs.pinKey}
+          onClick={() => run(() => api.paste(true))}
+        >
+          <ClipboardPaste />
+          剪贴板贴图
+        </button>
+        <button onClick={() => run(api.open)}>
+          <FolderOpen />
+          打开图片
+        </button>
+      </nav>
+      <section className="recent">
+        <div className="section-title">
+          <h2>
+            <History />
+            最近截图
+          </h2>
+          {items.length > 0 && (
+            <button className="clear" onClick={() => set('clear')}>
+              <Trash2 />
+              清空记录
+            </button>
+          )}
+        </div>
+        {items.length === 0 ? (
+          <button className="empty" onClick={() => run(api.open)}>
+            <span className="empty-art">
+              <i />
+              <ImagePlus />
+            </span>
+            <strong>{prefs.history ? '还没有截图' : '截图历史已关闭'}</strong>
+            <span>
+              拖入图片，或按 <Keys value={mod + '+V'} /> 粘贴图片进行标注
+            </span>
+          </button>
+        ) : (
+          <div className="grid">
+            {items.map((item) => (
+              <div className="shot" key={item.id}>
+                <button className="thumb" title="打开并标注" onClick={() => history(item.id, 'edit')}>
+                  <img src={item.thumb} alt="截图" />
+                </button>
+                <div className="shot-info">
+                  <span>
+                    {new Date(item.time).toLocaleString('zh-CN', {
+                      month: '2-digit',
+                      day: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: false,
+                    })}
+                  </span>
+                  <span>
+                    {item.width} × {item.height}
+                  </span>
+                </div>
+                <div className="item-actions">
+                  {(
+                    [
+                      ['copy', '复制', Copy],
+                      ['pin', '贴图', Pin],
+                      ['save', '保存', Download],
+                      ['delete', '移除记录', Trash2],
+                    ] as const
+                  ).map(([key, label, Icon]) => (
+                    <button
+                      key={key}
+                      className="icon"
+                      title={label}
+                      aria-label={label}
+                      onClick={() => history(item.id, key)}
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      {dragging && (
+        <div className="drop">
+          <ImagePlus />
+          松开以标注图片
+        </div>
+      )}
+      {(panel === 'settings' || panel === 'keys') && (
+        <Settings keysOnly={panel === 'keys'} state={state} update={update} close={dismiss} />
+      )}
+      {panel === 'clear' && (
+        <Modal title="清空截图记录？" close={dismiss}>
+          <p>将删除 OneShot 中的 {items.length} 张历史截图，已另存的图片会保留。</p>
+          <footer>
+            <button onClick={dismiss}>取消</button>
+            <button
+              className="danger"
+              onClick={() => {
+                dismiss()
+                void history('', 'clear')
+              }}
+            >
+              清空记录
+            </button>
+          </footer>
+        </Modal>
+      )}
+      {panel === 'permission' && (
+        <Modal title="需要屏幕录制权限" close={dismiss}>
+          <p>
+            在系统设置的「隐私与安全性 → 屏幕与系统音频录制」中允许
+            OneShot，然后退出并重新打开。开发模式下应用可能显示为 Electron。
+          </p>
+          <footer>
+            <button onClick={dismiss}>稍后再说</button>
+            <button className="primary" onClick={() => api.window('system')}>
+              <Check />
+              打开系统设置
+            </button>
+          </footer>
+        </Modal>
+      )}
+      {toast}
+    </main>
+  )
+}

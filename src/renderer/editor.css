@@ -1,0 +1,332 @@
+.editor,
+.stage,
+.scrim {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.editor.image-mode {
+  background: #262b35;
+}
+.stage {
+  cursor: crosshair;
+  touch-action: none;
+}
+.source,
+.stage > canvas {
+  position: absolute;
+  pointer-events: none;
+}
+.stage > canvas {
+  z-index: 1;
+}
+.scrim {
+  background: #10142170;
+}
+.selection {
+  position: absolute;
+  box-shadow: 0 0 0 200vmax #10142175;
+  outline: 1.5px solid #3491ff;
+}
+.handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: white;
+  border: 1.5px solid #1878ea;
+  border-radius: 3px;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+.nw,
+.n,
+.ne {
+  top: 0;
+}
+.sw,
+.s,
+.se {
+  top: 100%;
+}
+.e,
+.w {
+  top: 50%;
+}
+.ne,
+.e,
+.se {
+  left: 100%;
+}
+.nw,
+.w,
+.sw {
+  left: 0;
+}
+.n,
+.s {
+  left: 50%;
+}
+.measure,
+.guide,
+.loupe,
+.busy {
+  position: absolute;
+  pointer-events: none;
+  background: #1b2332eb;
+  color: white;
+  border-radius: 6px;
+  font:
+    500 12px/1.3 -apple-system,
+    'Segoe UI',
+    sans-serif;
+  box-shadow: 0 3px 10px #060c191f;
+  font-variant-numeric: tabular-nums;
+  z-index: 3;
+}
+.measure {
+  padding: 5px 9px;
+}
+.guide,
+.busy {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 5%;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.guide span {
+  width: 1px;
+  height: 13px;
+  background: #ffffff52;
+}
+.loupe {
+  border: 2px solid #1f2636;
+  overflow: hidden;
+  background: #1f2636;
+  box-shadow: 0 3px 14px #0004;
+}
+.loupe canvas {
+  width: 153px;
+  height: 117px;
+  display: block;
+  image-rendering: pixelated;
+}
+.loupe i {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 117px;
+  background-image:
+    linear-gradient(#161e3026 1px, transparent 1px), linear-gradient(90deg, #161e3026 1px, transparent 1px);
+  background-size: 9px 9px;
+}
+.loupe i:before {
+  content: '';
+  position: absolute;
+  left: 72px;
+  top: 54px;
+  width: 9px;
+  height: 9px;
+  outline: 1px solid white;
+  box-shadow: 0 0 0 2px #0e1c34;
+}
+.loupe span {
+  display: flex;
+  padding: 5px 7px;
+  gap: 6px;
+  align-items: center;
+  font-family: monospace;
+}
+.loupe b {
+  width: 13px;
+  height: 13px;
+  border: 1px solid #ffffffa0;
+  border-radius: 3px;
+}
+.loupe kbd {
+  margin-left: auto;
+  color: white;
+  background: #394153;
+  border: none;
+  font-size: 11px;
+}
+.tools {
+  position: absolute;
+  z-index: 5;
+  max-width: calc(100vw - 16px);
+}
+.toolrow,
+.palette {
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid #989eac35;
+  box-shadow:
+    0 5px 30px #02061a33,
+    0 1px 6px #101a3421;
+}
+.toolrow {
+  justify-content: space-between;
+  gap: 1px;
+}
+.toolrow .icon {
+  width: 32px;
+  height: 32px;
+  min-width: 0;
+  flex: 0 1 32px;
+  border-radius: 6px;
+}
+.toolrow svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+.toolrow i,
+.palette i {
+  height: 18px;
+  width: 1px;
+  flex-shrink: 0;
+  background: var(--edge);
+  margin: 0 4px;
+}
+.toolrow .active,
+.palette .active {
+  background: var(--hover);
+  color: var(--blue);
+}
+.toolrow .accept,
+.toolrow .accept:not(:disabled):hover {
+  color: #fff;
+  background: var(--accent);
+}
+.toolrow .accept:hover {
+  filter: brightness(1.1);
+}
+.toolrow .cancel {
+  color: #ed5353;
+}
+.toolrow .cancel:hover:not(:disabled) {
+  background: #fe5a5a20;
+  color: #e43b3b;
+}
+.toolrow .cancel svg,
+.toolrow .accept svg {
+  stroke-width: 2.5;
+}
+.palette {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 39px;
+  gap: 2px;
+}
+.above .palette {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.palette button {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+}
+.palette button:hover {
+  background: var(--soft);
+}
+.palette span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: inset 0 0 0 1px #141d3514;
+}
+.palette .chosen span {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 3.5px var(--blue);
+}
+.busy {
+  bottom: 50%;
+  z-index: 8;
+}
+.busy svg,
+.spin {
+  animation: spin 0.95s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.add-text,
+.result {
+  user-select: text;
+  resize: none;
+  outline: none;
+}
+.add-text {
+  position: absolute;
+  z-index: 3;
+  background: #0a163327;
+  outline: 1px dashed #4098ff;
+  font:
+    500 18px/1.35 -apple-system,
+    'Segoe UI',
+    sans-serif;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  white-space: pre;
+  overflow: auto;
+  caret-color: currentColor;
+}
+.result {
+  width: 100%;
+  height: min(45vh, 320px);
+  padding: 12px;
+  border: 1px solid var(--edge);
+  background: var(--page);
+  border-radius: 9px;
+}
+@media (max-width: 570px) {
+  .toolrow .icon svg {
+    width: 14px;
+    height: 14px;
+  }
+  .toolrow i {
+    margin: 0 1px;
+  }
+}
+.palette {
+  max-width: calc(100% - 40px);
+  flex-wrap: wrap;
+}
+.alpha {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 3px;
+}
+.alpha input {
+  accent-color: var(--accent);
+  width: 80px;
+  margin: 0;
+  cursor: pointer;
+}
+.alpha output {
+  font-size: 11px;
+  min-width: 29px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+}
+.loupe .rgb {
+  padding-top: 0;
+  font-size: 11px;
+  letter-spacing: -0.5px;
+}
+.loupe .rgb kbd {
+  white-space: nowrap;
+}

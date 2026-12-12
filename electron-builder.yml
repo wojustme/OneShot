@@ -1,0 +1,40 @@
+appId: app.oneshot.desktop
+productName: OneShot
+directories:
+  output: release/v${version}
+  buildResources: assets
+files:
+  - dist/main.cjs
+  - dist/preload.cjs
+  - dist/index.html
+  - dist/app.js
+  - dist/app.css
+  - dist/lake.svg
+  - dist/logo.svg
+  - dist/icon.png
+  - dist/trayTemplate*.png
+asar: true
+npmRebuild: false
+artifactName: '${productName}-${version}-${os}-${arch}.${ext}'
+mac:
+  category: public.app-category.productivity
+  icon: dist/icon.icns
+  identity: '-'
+  hardenedRuntime: false
+  extraResources:
+    - from: dist/ocr-mac
+      to: ocr-mac
+  extendInfo:
+    NSScreenCaptureUsageDescription: OneShot 在你主动截图或录屏时读取所选的屏幕画面。
+win:
+  target: nsis
+  icon: dist/icon.ico
+  extraResources:
+    - from: native/ocr.ps1
+      to: ocr.ps1
+nsis:
+  artifactName: '${productName}-${version}-win-${arch}-Setup.${ext}'
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  differentialPackage: false
