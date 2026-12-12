@@ -1,12 +1,5 @@
-import {
-  app,
-  desktopCapturer,
-  nativeImage,
-  screen,
-  systemPreferences,
-  type Display,
-  type NativeImage,
-} from 'electron'
+import { app, desktopCapturer, screen, systemPreferences, type Display } from 'electron'
+import { buffer, decode, type Picture } from './image'
 import { execFile } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -63,7 +56,7 @@ export async function displays(targets: Display[]) {
 export async function region(display: Display, rect: Rect) {
   const [{ image }] = await displays([display])
   const { width, height } = image.getSize()
-  return image.crop(pixels(rect, localBounds(display), width, height)).toDataURL()
+  return buffer(image.crop(pixels(rect, localBounds(display), width, height)).toPNG())
 }
 export async function windowChoices() {
   const list = await sources('window', 480, 300)
@@ -87,14 +80,7 @@ export async function captureWindows(ids: string[]) {
     return source.thumbnail
   })
 }
-export function decode(bytes: Uint8Array) {
-  if (!(bytes instanceof Uint8Array) || bytes.byteLength > 128 * 1024 * 1024)
-    throw Error('图片文件请控制在 128 MB 以内')
-  const image = nativeImage.createFromBuffer(Buffer.from(bytes))
-  if (image.isEmpty()) throw Error('无法读取图片，请使用 PNG 或 JPEG 格式')
-  return image
-}
-export async function recognize(image: NativeImage): Promise<string> {
+export async function recognize({ width, height, png }: Picture): Promise<string> {
   const native = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), mac ? 'dist' : 'native')
   const command = mac
     ? join(native, 'ocr-mac')
@@ -102,9 +88,12 @@ export async function recognize(image: NativeImage): Promise<string> {
   const args = mac
     ? []
     : ['-NoProfile', '-NonInteractive', '-Command', readFileSync(join(native, 'ocr.ps1'), 'utf8')]
-  const { width, height } = image.getSize()
   const input =
-    Math.max(width, height) > 4000 ? image.resize(width > height ? { width: 4000 } : { height: 4000 }) : image
+    Math.max(width, height) > 4000
+      ? decode(png)
+          .resize(width > height ? { width: 4000 } : { height: 4000 })
+          .toPNG()
+      : png
   return new Promise((resolve, reject) => {
     const proc = execFile(
       command,
@@ -123,6 +112,6 @@ export async function recognize(image: NativeImage): Promise<string> {
       },
     )
     proc.stdin?.on('error', () => {})
-    proc.stdin?.end(input.toPNG())
+    proc.stdin?.end(input)
   })
 }

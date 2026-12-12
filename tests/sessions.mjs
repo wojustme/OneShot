@@ -89,6 +89,11 @@ try {
   })
   console.log('After scroll', await scroll.locator('.stitch').innerText())
   assert.equal(await scroll.locator('strong').innerText(), '2 屏 · ' + 461 * scale + ' px')
+  await scroll.getByTitle('撤销上一屏').click()
+  assert.equal(await scroll.locator('strong').innerText(), '1 屏 · ' + 300 * scale + ' px')
+  await scroll.getByText('接一屏', { exact: true }).click()
+  await scroll.waitForFunction(() => !document.querySelector('.stitch .primary').disabled)
+  assert.equal(await scroll.locator('strong').innerText(), '2 屏 · ' + 461 * scale + ' px')
   const editorEvent = app.waitForEvent('window', { timeout: 5500 })
   await scroll
     .getByText('完成')
@@ -131,6 +136,7 @@ try {
     console.error('Recording state', await recorder.locator('.movie').innerText())
     throw e
   }
+  await sleep(300)
   await fixture.evaluate(() => window.scrollTo({ top: 408, behavior: 'smooth' }))
   await sleep(1550)
   await recorder.getByText('停止').click()
@@ -145,7 +151,42 @@ try {
   const data = readFileSync(file)
   assert.equal(data.readUInt32BE(0), 0x1a45dfa3)
   assert.ok(data.length > 1500)
-  console.log('WebM bytes', data.length)
+  // Decode the WebM and check actual changes in the fixture's color bands.
+  const frames = await home.evaluate(async (bytes) => {
+    const video = document.createElement('video')
+    video.muted = true
+    video.src = URL.createObjectURL(
+      new Blob([Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))], { type: 'video/webm' }),
+    )
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const colors = new Set()
+    const sample = () => {
+      ctx.drawImage(video, 0, 0, 16, 16)
+      colors.add(
+        [...ctx.getImageData(13, 7, 1, 1).data]
+          .slice(0, 3)
+          .map((n) => n >> 4)
+          .join(','),
+      )
+      video.requestVideoFrameCallback(sample)
+    }
+    video.requestVideoFrameCallback(sample)
+    try {
+      await video.play()
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('Video playback timeout')), 6000)
+        video.onended = () => {
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+      return { width: video.videoWidth, height: video.videoHeight, distinct: colors.size }
+    } finally {
+      URL.revokeObjectURL(video.src)
+    }
+  }, data.toString('base64'))
+  console.log('WebM bytes', data.length, frames)
+  assert.ok(frames.distinct > 1, 'The recording should include the scroll')
   console.log('Scrolling and recording passed')
 } finally {
   await shutdown()

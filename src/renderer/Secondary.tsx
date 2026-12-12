@@ -66,7 +66,7 @@ export function PinView({ page }: { page: Extract<Init, { kind: 'pin' }> }) {
         </div>
       ) : (
         <img
-          src={page.url}
+          src={page.source}
           alt="置顶贴图"
           draggable={false}
           onPointerDown={(e) => {

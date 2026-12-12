@@ -1,5 +1,7 @@
+import type { Frame } from './frames'
+import { buffer, type Picture } from './image'
 import { copyImage } from './clipboard'
-import { BrowserWindow, screen, session, desktopCapturer, type Display, type NativeImage } from 'electron'
+import { BrowserWindow, screen, session, desktopCapturer, type Display } from 'electron'
 import { setTimeout as wait } from 'node:timers/promises'
 import { bottom, right, clamp } from '../shared/geometry'
 import type { Capture, Mode, Output, Preferences, Rect } from '../shared/model'
@@ -7,11 +9,12 @@ import { captureWindows, current, displays, localBounds, region, windowChoices }
 import { create, floating, on, overlay, send, show } from './windows'
 import { pinImage } from './pins'
 import { remember } from './store'
-import { save } from './files'
+import { destination, save } from './files'
+import { VideoWriter } from './video'
 
 export class Workflow {
   private group = new Map<BrowserWindow, Display | null>()
-  private sessionInfo?: { mode: Mode; display: Display; crop: Rect; win: BrowserWindow }
+  private sessionInfo?: { mode: Mode; display: Display; crop: Rect; win: BrowserWindow; writer?: VideoWriter }
   private restore: 'active' | 'inactive' | null = null
   private pending = false
   private previous?: { displayId: number; bounds: Rect }
@@ -41,10 +44,10 @@ export class Workflow {
       const images = await captureWindows(ids)
       if (win.isDestroyed()) return []
       if (images.length === 1) {
-        this.editor(images[0], true)
+        this.editor(buffer(images[0].toPNG()), true)
         return []
       }
-      return images.map((image) => image.toDataURL())
+      return images.map((image) => buffer(image.toPNG()))
     })
     on('session', ['editor'], (win, mode, crop, firstFrame) => this.begin(win, mode, crop, firstFrame))
     on('nextFrame', ['session'], async (win) => {
@@ -69,11 +72,28 @@ export class Workflow {
       else if (x < right(crop) && x + bounds.width > crop.x && y < bottom(crop) && y + bounds.height > crop.y)
         win.hide()
     })
-    on('saveVideo', ['session'], async (win, bytes) => {
-      if (this.sessionInfo?.mode !== 'record') throw Error('没有正在进行的录屏')
-      const saved = await save(win, bytes)
-      if (saved) this.end()
-      return saved
+    on('saveVideo', ['session'], async (win, size) => {
+      const info = this.sessionInfo
+      if (info?.mode !== 'record' || info.win !== win || info.writer) throw Error('没有正在进行的录屏')
+      const path = await destination(win, true)
+      if (!path || win.isDestroyed()) return false
+      const writer = await VideoWriter.create(path, size)
+      if (this.sessionInfo !== info || info.writer) {
+        await writer.abort()
+        return false
+      }
+      info.writer = writer
+      return true
+    })
+    on('videoChunk', ['session'], async (win, chunk) => {
+      const info = this.sessionInfo
+      if (!info?.writer || info.win !== win) throw Error('保存已结束')
+      if (chunk === null) {
+        await info.writer.abort()
+        info.writer = undefined
+        return
+      }
+      if ((await info.writer.write(chunk)) && info === this.sessionInfo) this.end()
     })
     session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
       const info = this.sessionInfo
@@ -110,9 +130,14 @@ export class Workflow {
     }
   }
 
-  end() {
+  private closeSession() {
+    void this.sessionInfo?.writer?.abort().catch(this.report)
     this.sessionInfo = undefined
     this.closeOthers()
+  }
+
+  end() {
+    this.closeSession()
     if (this.restore && !this.home.isDestroyed()) {
       if (this.restore === 'active') show(this.home)
       else this.home.showInactive()
@@ -176,7 +201,8 @@ export class Workflow {
         if (!elapsed) return
         this.closeOthers()
       }
-      await wait(180)
+      // Wait for our own UI to leave the screen only when it was visible.
+      if (this.restore || delay > 0) await wait(180)
       if (mode === 'window') {
         const choices = await windowChoices()
         if (!choices.length) throw Error('没有可截取的窗口，请先打开要截图的窗口')
@@ -198,7 +224,7 @@ export class Workflow {
       const primary = current()
       const list = await displays(mode === 'full' ? [primary] : screen.getAllDisplays())
       for (const { display, image } of list) {
-        const win = overlay(display, image.toDataURL(), mode === 'full', this.prefs().magnifier)
+        const win = overlay(display, image, mode === 'full', this.prefs().magnifier)
         this.track(win, display)
         win.once('ready-to-show', () => {
           if (win.isDestroyed()) return
@@ -214,10 +240,9 @@ export class Workflow {
     }
   }
 
-  editor(image: NativeImage, fromSession = false) {
+  editor(source: Frame, fromSession = false) {
     if (fromSession) {
-      this.sessionInfo = undefined
-      this.closeOthers()
+      this.closeSession()
     } else {
       if (this.active) return this.focus()
       this.hideHome()
@@ -226,7 +251,7 @@ export class Workflow {
     const w = Math.min(area.width, Math.max(820, Math.round(area.width * 0.78)))
     const h = Math.min(area.height, Math.max(560, Math.round(area.height * 0.83)))
     const win = create(
-      { kind: 'editor', screen: false, url: image.toDataURL(), selectAll: true, magnifier: false },
+      { kind: 'editor', screen: false, source, selectAll: true, magnifier: false },
       {
         width: w,
         height: h,
@@ -242,7 +267,7 @@ export class Workflow {
     win.once('ready-to-show', () => show(win))
   }
 
-  async finish(win: BrowserWindow, kind: Output, image: NativeImage, position: Rect, inset = 0) {
+  async finish(win: BrowserWindow, kind: Output, image: Picture, position: Rect, inset = 0) {
     const display = this.group.get(win)
     const prefs = this.prefs()
     if (kind === 'save' && !(await save(win, image))) return false
@@ -264,7 +289,7 @@ export class Workflow {
     if (display) this.previous = { displayId: display.id, bounds: position }
     if (prefs.history) {
       try {
-        remember(image)
+        await remember(image)
         send(this.home, { kind: 'refresh' })
       } catch {
         this.report(Error('操作已完成，但无法写入本地历史记录。请检查剩余空间。'))
@@ -274,7 +299,7 @@ export class Workflow {
     return true
   }
 
-  private async begin(win: BrowserWindow, mode: Mode, crop: Rect, firstFrame?: string) {
+  private async begin(win: BrowserWindow, mode: Mode, crop: Rect, firstFrame?: Uint8Array<ArrayBuffer>) {
     const display = this.group.get(win)
     if (!display || !['record', 'scroll'].includes(mode)) throw Error('请重新框选屏幕区域')
     const { width, height } = display.size

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AppWindow,
   Check,
@@ -26,6 +26,34 @@ import type { Api, State } from '../shared/model'
 import { api, close, Keys, Modal, mod, useNotice } from './common'
 import { Settings } from './Settings'
 
+function Thumbnail({ id }: { id: string }) {
+  const image = useRef<HTMLImageElement>(null)
+  const [source, setSource] = useState<string>()
+  useEffect(() => {
+    const target = image.current!
+    let active = true
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || !active) return
+        observer.disconnect()
+        api
+          .thumbnail(id)
+          .then((url) => {
+            if (active) setSource(url)
+          })
+          .catch(() => {})
+      },
+      { root: target.closest('.grid'), rootMargin: '100px 0px' },
+    )
+    observer.observe(target)
+    return () => {
+      active = false
+      observer.disconnect()
+    }
+  }, [id])
+  return <img ref={image} src={source} alt={source ? '截图' : ''} />
+}
+
 type Panel = 'settings' | 'keys' | 'clear' | 'permission' | 'delay' | null
 export function Home() {
   const [state, update] = useState<State>()
@@ -36,15 +64,30 @@ export function Home() {
   const reload = async () => update(await api.state())
   useEffect(() => {
     void run(reload)
-    return api.listen((s) => {
+    let pending = false
+    const refresh = () => {
+      if (pending && !document.hidden) {
+        pending = false
+        void run(reload)
+      }
+    }
+    document.addEventListener('visibilitychange', refresh)
+    const unlisten = api.listen((s) => {
       if (s.kind === 'pins') update((prev) => (prev ? { ...prev, pins: s.pins } : prev))
-      if (s.kind === 'refresh') void run(reload)
+      if (s.kind === 'refresh') {
+        pending = true
+        refresh()
+      }
       if (s.kind === 'settings') set('settings')
       if (s.kind === 'notice') {
         if (s.permission) set('permission')
         else notice(s.message)
       }
     })
+    return () => {
+      document.removeEventListener('visibilitychange', refresh)
+      unlisten()
+    }
   }, [])
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -229,7 +272,7 @@ export function Home() {
             {items.map((item) => (
               <div className="shot" key={item.id}>
                 <button className="thumb" title="打开并标注" onClick={() => history(item.id, 'edit')}>
-                  <img src={item.thumb} alt="截图" />
+                  <Thumbnail id={item.id} />
                 </button>
                 <div className="shot-info">
                   <span>

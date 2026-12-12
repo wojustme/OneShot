@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { Copy, LoaderCircle, Pin } from 'lucide-react'
 import type { Init, Point, Rect, Output, Mode } from '../shared/model'
 import {
@@ -44,10 +51,47 @@ function useStage(page: Page) {
   return { image, view, selection, select, load }
 }
 
+// Unchanged marks stay on their own canvas while a new stroke is being drawn.
+function AnnotationLayer({
+  image,
+  view,
+  selection,
+  marks,
+  draft,
+}: {
+  image: RefObject<HTMLImageElement | null>
+  view: Rect
+  selection: Rect
+  marks: Mark[]
+  draft?: Mark
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    if (!canvas.current || !image.current) return
+    const ctx = scaled(canvas.current, view)
+    ctx.clearRect(view.x, view.y, view.width, view.height)
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(selection.x, selection.y, selection.width, selection.height)
+    ctx.clip()
+    paintLayer(ctx, draft ? [...marks, draft] : marks, image.current, view, selection)
+    ctx.restore()
+  }, [image, marks, draft, selection, view])
+  return (
+    <canvas
+      ref={canvas}
+      style={screenStyle(view)}
+      width={Math.round(view.width * devicePixelRatio)}
+      height={Math.round(view.height * devicePixelRatio)}
+    />
+  )
+}
+
+const emptyLayer: Mark[] = []
+
 export function Editor({ page }: { page: Page }) {
   const { image, view, selection, select, load } = useStage(page)
   const { notice, toast, run } = useNotice()
-  const canvas = useRef<HTMLCanvasElement>(null)
   const loupe = useRef<HTMLCanvasElement>(null)
   const drag = useRef<(Drag & { start: Point }) | null>(null)
   const [cursor, setCursor] = useState<Point | null>(null)
@@ -108,17 +152,8 @@ export function Editor({ page }: { page: Page }) {
     setMarks([...marks, redoStack.at(-1)!])
     setRedo(redoStack.slice(0, -1))
   }
-  useLayoutEffect(() => {
-    if (!view || !canvas.current || !selection || !image.current) return
-    const ctx = scaled(canvas.current, view)
-    ctx.clearRect(view.x, view.y, view.width, view.height)
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(selection.x, selection.y, selection.width, selection.height)
-    ctx.clip()
-    paintLayer(ctx, draft ? [...marks, draft] : marks, image.current, view, selection)
-    ctx.restore()
-  }, [marks, draft, selection, view])
+  // All spotlights share a single mask so their intersections stay transparent.
+  const spotlight = draft?.tool === 'spotlight' ? draft : undefined
 
   const showLoupe =
     page.magnifier && cursor && view && (!selection || ['crop', 'resize'].includes(drag.current?.kind ?? ''))
@@ -186,7 +221,7 @@ export function Editor({ page }: { page: Page }) {
     const d = drag.current
     const p = limit({ x: e.clientX, y: e.clientY }, view)
     if (end) drag.current = null
-    if (!selection || d || end) setCursor(p)
+    if (end || (page.magnifier && (!selection || d?.kind === 'crop' || d?.kind === 'resize'))) setCursor(p)
     if (!d) return
     switch (d.kind) {
       case 'crop': {
@@ -249,26 +284,27 @@ export function Editor({ page }: { page: Page }) {
     }
     if (!view) return
     void run(async () => {
-      // Use the original frame. Recapturing here can include the floating controls or a different scroll position.
-      const firstFrame =
-        mode === 'scroll'
-          ? renderSelection(image.current!, view, selection, []).toDataURL('image/png')
-          : undefined
-      await api.session(mode, selection, firstFrame)
+      if (mode === 'record') return api.session(mode, selection)
+      setBusy('正在准备首屏…')
+      try {
+        const firstFrame = await encode(renderSelection(image.current!, view, selection, []))
+        await api.session(mode, selection, firstFrame)
+      } finally {
+        setBusy('')
+      }
     })
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (studio || (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow'))) return
-      if (e.isComposing || typing || recognized !== null || !view || e.target instanceof HTMLTextAreaElement)
-        return
+      if (e.isComposing || typing || recognized !== null || e.target instanceof HTMLTextAreaElement) return
       const cmd = e.metaKey || e.ctrlKey
       const k = e.key.toLowerCase()
       if (k === 'escape') {
         void close()
         return
       }
-      if (busy || drag.current) return
+      if (!view || busy || drag.current) return
       if (cmd && k === 'a') {
         e.preventDefault()
         if (!selection && page.screen) void api.claim()
@@ -350,7 +386,8 @@ export function Editor({ page }: { page: Page }) {
         <img
           className="source"
           style={view ? screenStyle(view) : { opacity: 0 }}
-          src={page.url}
+          crossOrigin="anonymous"
+          src={page.source}
           ref={image}
           draggable={false}
           alt=""
@@ -370,12 +407,26 @@ export function Editor({ page }: { page: Page }) {
                 <i className={'handle ' + h} key={h} data-edge={h} style={{ cursor: h + '-resize' }} />
               ))}
             </div>
-            <canvas
-              ref={canvas}
-              style={screenStyle(view)}
-              width={Math.round(view.width * devicePixelRatio)}
-              height={Math.round(view.height * devicePixelRatio)}
-            />
+            {(marks.length > 0 || spotlight) && (
+              <AnnotationLayer
+                key="marks"
+                image={image}
+                view={view}
+                selection={selection}
+                marks={marks}
+                draft={spotlight}
+              />
+            )}
+            {draft && !spotlight && (
+              <AnnotationLayer
+                key="preview"
+                image={image}
+                view={view}
+                selection={selection}
+                marks={emptyLayer}
+                draft={draft}
+              />
+            )}
             {!hidden && (
               <span
                 className="measure"

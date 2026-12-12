@@ -1,6 +1,7 @@
 import { BrowserWindow, screen, ipcMain, type BrowserWindowConstructorOptions, type Display } from 'electron'
 import { join } from 'node:path'
 import type { Api, Init, Signal } from '../shared/model'
+import { frameURL, type Frame } from './frames'
 import { mac } from './capture'
 
 const windows = new Map<BrowserWindow, Init>()
@@ -8,7 +9,7 @@ export const asset = (s: string) => join(__dirname, s)
 export function send(win: BrowserWindow, signal: Signal) {
   if (!win.isDestroyed()) win.webContents.send('oneshot:event', signal)
 }
-export function create(data: Init, options: BrowserWindowConstructorOptions) {
+export function create(data: Init<Frame>, options: BrowserWindowConstructorOptions) {
   const win = new BrowserWindow({
     title: 'OneShot',
     show: false,
@@ -25,7 +26,7 @@ export function create(data: Init, options: BrowserWindowConstructorOptions) {
       backgroundThrottling: data.kind !== 'session',
     },
   })
-  windows.set(win, data)
+  windows.set(win, 'source' in data ? { ...data, source: frameURL(win, data.source) } : data)
   win.once('closed', () => windows.delete(win))
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', (e) => e.preventDefault())
@@ -40,9 +41,9 @@ export function floating(win: BrowserWindow, level: 'screen-saver' | 'floating' 
   win.setAlwaysOnTop(true, level)
   if (mac) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
 }
-export function overlay(display: Display, url: string, selectAll: boolean, magnifier: boolean) {
+export function overlay(display: Display, source: Frame, selectAll: boolean, magnifier: boolean) {
   const win = create(
-    { kind: 'editor', screen: true, url, selectAll, magnifier },
+    { kind: 'editor', screen: true, source, selectAll, magnifier },
     {
       ...display.bounds,
       frame: false,

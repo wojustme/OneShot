@@ -498,6 +498,8 @@ h2 {
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-auto-rows: max-content;
+  min-height: 0;
   gap: 14px;
   overflow: auto;
   align-content: start;

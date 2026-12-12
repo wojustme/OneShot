@@ -1,7 +1,9 @@
+export type Bytes = Uint8Array<ArrayBuffer>
 export type Point = { x: number; y: number }
 export type Rect = Point & { width: number; height: number }
 export type Capture = 'area' | 'full' | 'window'
 export type Output = 'copy' | 'save' | 'pin'
+export const videoChunkSize = 4 * 1024 * 1024
 export type Mode = 'scroll' | 'record'
 export type Preferences = {
   theme: 'light' | 'dark' | 'system'
@@ -28,7 +30,6 @@ export interface Item {
   time: number
   width: number
   height: number
-  thumb: string
 }
 export type PinStatus = { count: number; hidden: boolean }
 export type State = {
@@ -38,14 +39,20 @@ export type State = {
   conflicts: string[]
   version: string
 }
-export type Init =
+export type Init<Source = string> =
   | { kind: 'home' }
   | { kind: 'countdown'; deadline: number }
-  | { kind: 'pin'; url: string }
+  | { kind: 'pin'; source: Source }
   | { kind: 'pin'; text: string }
   | { kind: 'picker'; choices: { id: string; title: string; url: string }[] }
-  | { kind: 'editor'; url: string; screen: boolean; selectAll: boolean; magnifier: boolean }
-  | { kind: 'session'; mode: Mode; crop: Rect; firstFrame?: string; size: { width: number; height: number } }
+  | { kind: 'editor'; source: Source; screen: boolean; selectAll: boolean; magnifier: boolean }
+  | {
+      kind: 'session'
+      mode: Mode
+      crop: Rect
+      firstFrame?: Bytes
+      size: { width: number; height: number }
+    }
 export type Signal =
   | { kind: 'pins'; pins: PinStatus }
   | { kind: 'recall'; bounds: Rect }
@@ -55,10 +62,11 @@ export type Signal =
 export type Finish = { action: Output; png: Uint8Array; bounds: Rect; inset?: number }
 export type Api = {
   init(): Promise<Init>
+  thumbnail(id: string): Promise<string>
   state(): Promise<State>
   configure(patch: Partial<Preferences>): Promise<State>
   start(mode: Capture, delay?: number): Promise<void>
-  choose(ids: string[]): Promise<string[]>
+  choose(ids: string[]): Promise<Bytes[]>
   recall(): Promise<void>
   togglePins(): Promise<void>
   nudgePin(dx: number, dy: number): Promise<void>
@@ -69,11 +77,12 @@ export type Api = {
   finish(payload: Finish): Promise<boolean>
   text(value: string, action: 'copy' | 'pin'): Promise<void>
   ocr(bytes: Uint8Array): Promise<string>
-  session(mode: Mode, crop: Rect, firstFrame?: string): Promise<void>
-  nextFrame(): Promise<string>
+  session(mode: Mode, crop: Rect, firstFrame?: Bytes): Promise<void>
+  nextFrame(): Promise<Bytes>
   recording(live: boolean): Promise<void>
   movePin(action: 'start' | 'move' | 'end'): Promise<void>
-  saveVideo(bytes: Uint8Array): Promise<boolean>
+  saveVideo(size: number): Promise<boolean>
+  videoChunk(bytes: Uint8Array | null): Promise<void>
   pin(action: 'menu' | 'close' | 'save' | 'copy' | 'edit' | 'reset' | 'round'): Promise<void>
   zoom(delta: number): Promise<void>
   claim(): Promise<void>

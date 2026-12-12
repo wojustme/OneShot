@@ -1,4 +1,5 @@
 import { app, dialog, nativeImage, type BrowserWindow, type NativeImage } from 'electron'
+import { decode, type Picture } from './image'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 // The native bitmap uses premultiplied BGRA on macOS and Windows. JPEG cannot
@@ -16,8 +17,7 @@ function jpeg(image: NativeImage) {
   }
   return nativeImage.createFromBitmap(pixels, { width, height }).toJPEG(95)
 }
-export async function save(win: BrowserWindow, file: NativeImage | Uint8Array) {
-  const movie = file instanceof Uint8Array
+export async function destination(win: BrowserWindow, movie: boolean) {
   const now = new Date()
   const stamp = [
     now.getFullYear(),
@@ -42,9 +42,13 @@ export async function save(win: BrowserWindow, file: NativeImage | Uint8Array) {
           { name: 'JPEG', extensions: ['jpg', 'jpeg'] },
         ],
   })
-  if (result.canceled || !result.filePath) return false
-  const path = result.filePath
-  const data = movie ? file : /\.jpe?g$/i.test(path) ? jpeg(file) : file.toPNG()
+  return result.canceled ? undefined : result.filePath
+}
+
+export async function save(win: BrowserWindow, file: Picture) {
+  const path = await destination(win, false)
+  if (!path) return false
+  const data = /\.jpe?g$/i.test(path) ? jpeg(decode(file.png)) : file.png
   await writeFile(path, data)
   return true
 }

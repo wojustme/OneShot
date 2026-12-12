@@ -1,8 +1,7 @@
-import { clipboard, ClipboardItem, type NativeImage } from 'electron'
-import { decode } from './capture'
+import { clipboard, ClipboardItem } from 'electron'
+import { picture, type Picture } from './image'
 
-export function copyImage(image: NativeImage) {
-  const bytes = Uint8Array.from(image.toPNG())
+export function copyImage({ png: bytes }: Picture) {
   return clipboard.write([new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })])
 }
 
@@ -11,7 +10,7 @@ export async function pasteContent(allowText: boolean) {
   for (const item of items) {
     if (item.types.includes('image/png')) {
       const blob = await item.getType('image/png')
-      return decode(new Uint8Array(await blob.arrayBuffer()))
+      return picture(new Uint8Array(await blob.arrayBuffer()))
     }
   }
   if (allowText) {

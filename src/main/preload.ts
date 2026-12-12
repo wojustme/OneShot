@@ -7,6 +7,7 @@ function method<K extends keyof Api>(key: K) {
 const bridge: Bridge = {
   mac: process.platform === 'darwin',
   init: method('init'),
+  thumbnail: method('thumbnail'),
   state: method('state'),
   configure: method('configure'),
   start: method('start'),
@@ -26,6 +27,7 @@ const bridge: Bridge = {
   recording: method('recording'),
   movePin: method('movePin'),
   saveVideo: method('saveVideo'),
+  videoChunk: method('videoChunk'),
   pin: method('pin'),
   zoom: method('zoom'),
   claim: method('claim'),

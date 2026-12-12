@@ -12,6 +12,14 @@ try {
   else {
     console.log('Display bounds and scales', JSON.stringify(displays))
     await home.waitForSelector('.capture')
+    await app.evaluate(({ app }) => {
+      const usage = () => app.getAppMetrics().reduce((total, p) => total + p.memory.workingSetSize, 0)
+      globalThis.initialMemory = usage()
+      globalThis.peakMemory = globalThis.initialMemory
+      globalThis.memoryTimer = setInterval(() => {
+        globalThis.peakMemory = Math.max(globalThis.peakMemory, usage())
+      }, 20)
+    })
     const start = Date.now()
     await home.evaluate(() => window.shot.start('area'))
     console.log(
@@ -27,7 +35,8 @@ try {
     assert.equal(editors.length, displays.length)
     for (const win of editors) {
       await win.waitForSelector('.source', { timeout: 12000 })
-      await win.waitForFunction(() => document.querySelector('.source').naturalWidth > 0)
+      await win.locator('.source').evaluate((image) => image.decode())
+      await win.waitForFunction(() => document.querySelector('.source').style.opacity !== '0')
       const bounds = await win.evaluate(() => [outerWidth, outerHeight, screenX, screenY])
       const [w, h] = await win.evaluate(() => [
         document.querySelector('.source').naturalWidth,
@@ -41,6 +50,11 @@ try {
       assert.equal(w, Math.round(bounds[0] * display.scale))
       assert.equal(h, Math.round(bounds[1] * display.scale))
     }
+    const increase = await app.evaluate(() => {
+      clearInterval(globalThis.memoryTimer)
+      return Math.round((globalThis.peakMemory - globalThis.initialMemory) / 1024)
+    })
+    console.log('Sampled peak working set increase (all app processes, MiB)', increase)
     const active = editors.at(-1)
     await active.mouse.move(110, 150)
     await active.mouse.down()

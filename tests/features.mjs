@@ -177,6 +177,33 @@ try {
     return targets
   }
   const first = (await screens())[0]
+  const pixels = await first.evaluate(async () => {
+    const image = document.querySelector('.source')
+    await image.decode()
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const { naturalWidth: width, naturalHeight: height } = image
+    const points = [
+      [0, 0],
+      [width >> 1, height >> 2],
+      [width - 1, height - 1],
+    ]
+    const colors = points.map(([x, y]) => {
+      ctx.drawImage(image, x, y, 1, 1, 0, 0, 1, 1)
+      return [...ctx.getImageData(0, 0, 1, 1).data]
+    })
+    return { width, height, points, colors }
+  })
+  const expected = await app.evaluate(
+    ({ nativeImage }, { source, width, height, points }) => {
+      const bytes = nativeImage.createFromPath(source).resize({ width, height }).toBitmap()
+      return points.map(([x, y]) => {
+        const i = (y * width + x) * 4
+        return [bytes[i + 2], bytes[i + 1], bytes[i], bytes[i + 3]]
+      })
+    },
+    { source, ...pixels },
+  )
+  assert.deepEqual(pixels.colors, expected, 'Screen row order and RGBA channels')
   await drag(first, 104, 160, 436, 402)
   const origin = await first.evaluate(() => [screenX, screenY])
   await closing(first, () => first.keyboard.press('Enter'))

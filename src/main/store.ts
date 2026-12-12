@@ -1,4 +1,6 @@
-import { app, nativeImage, type NativeImage } from 'electron'
+import { open, readFile, unlink } from 'node:fs/promises'
+import { dimensions, decode, picture, type Picture } from './image'
+import { app, nativeImage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -45,54 +47,98 @@ export function savePreferences(value: Preferences) {
 
 function ids() {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  return readdirSync(dir)
-    .filter((s) => /^\d{13}-[a-f0-9-]{36}\.png$/.test(s))
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && /^\d{13}-[a-f0-9-]{36}\.png$/.test(entry.name))
+    .map((entry) => entry.name)
     .sort()
     .reverse()
 }
-export function getImage(id: string) {
+
+function pathFor(id: string) {
   if (!ids().includes(id)) throw Error('找不到这张截图')
-  const image = nativeImage.createFromPath(join(dir, id))
-  if (image.isEmpty()) throw Error('无法读取图片')
-  return image
+  return join(dir, id)
 }
-export function remove(id: string) {
-  if (!ids().includes(id)) return
+
+export async function getImage(id: string) {
+  return picture(await readFile(pathFor(id)))
+}
+
+function discard(id: string) {
   unlinkSync(join(dir, id))
   cache.delete(id)
 }
+export function remove(id: string) {
+  if (ids().includes(id)) discard(id)
+}
 export function clear() {
-  for (const id of ids()) remove(id)
+  for (const id of ids()) discard(id)
 }
-export function recent() {
+function retained() {
   const files = ids()
-  for (const id of files.slice(maxItems)) remove(id)
-  return files.slice(0, maxItems).flatMap((id) => {
-    const item = cache.get(id)
-    if (item) return [item]
-    try {
-      const image = getImage(id)
-      const { width, height } = image.getSize()
-      const thumb = image.resize(
-        width / height > 1.6 ? { width: Math.min(480, width) } : { height: Math.min(300, height) },
-      )
-      const result = {
-        id,
-        time: Number(id.slice(0, 13)),
-        width,
-        height,
-        thumb: 'data:image/jpeg;base64,' + thumb.toJPEG(83).toString('base64'),
-      }
-      cache.set(id, result)
-      return [result]
-    } catch {
-      return []
-    }
-  })
+  for (const id of files.slice(maxItems)) discard(id)
+  return files.slice(0, maxItems)
 }
-export function remember(image: NativeImage) {
+
+async function metadata(id: string) {
+  const cached = cache.get(id)
+  if (cached) return cached
+  const file = await open(join(dir, id), 'r')
+  try {
+    const header = Buffer.alloc(24)
+    const { bytesRead } = await file.read(header, 0, header.length, 0)
+    const item = { id, time: Number(id.slice(0, 13)), ...dimensions(header.subarray(0, bytesRead)) }
+    cache.set(id, item)
+    return item
+  } finally {
+    await file.close()
+  }
+}
+
+export async function recent() {
+  const items = await Promise.allSettled(retained().map(metadata))
+  return items.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+}
+
+// Bound simultaneous full-resolution decodes on providers without a thumbnail cache.
+const lanes: Promise<unknown>[] = [Promise.resolve(), Promise.resolve()]
+export function thumbnail(id: string) {
+  const lane = lanes.shift()!
+  const task = lane.then(() => makeThumbnail(id))
+  lanes.push(task.catch(() => undefined))
+  return task
+}
+async function makeThumbnail(id: string) {
+  const item = cache.get(id)
+  if (!item) throw Error('找不到这张截图')
+  const { width, height } = item
+  const k = Math.min(1, 480 / width, 300 / height)
+  const size = { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) }
+  const path = join(dir, id)
+  let thumb
+  try {
+    thumb = await nativeImage.createThumbnailFromPath(path, size)
+    if (thumb.isEmpty()) throw Error()
+  } catch {
+    // Some installations lack a system thumbnail provider.
+    thumb = decode(await readFile(path)).resize(size)
+  }
+  return 'data:image/jpeg;base64,' + thumb.toJPEG(83).toString('base64')
+}
+
+export async function remember({ png, width, height }: Picture) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const id = Date.now() + '-' + randomUUID() + '.png'
-  writeFileSync(join(dir, id), image.toPNG(), { mode: 0o600 })
-  for (const old of ids().slice(maxItems)) remove(old)
+  const time = Date.now()
+  const id = time + '-' + randomUUID() + '.png'
+  const file = join(dir, id)
+  const handle = await open(file, 'wx', 0o600)
+  try {
+    await handle.writeFile(png)
+  } catch (error) {
+    await handle.close()
+    await unlink(file).catch(() => {})
+    throw error
+  }
+  await handle.close()
+  cache.set(id, { id, time, width, height })
+  retained()
 }

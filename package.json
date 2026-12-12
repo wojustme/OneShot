@@ -24,6 +24,7 @@
     "check": "tsc --noEmit",
     "test": "npm run check && npm run build && node --test \"tests/*.test.mjs\"",
     "test:ui": "npm run build && node tests/smoke.mjs && node tests/features.mjs",
+    "test:perf": "npm run build && node tests/perf.mjs && node tests/video.mjs",
     "test:displays": "npm run build && node tests/displays.mjs",
     "test:sessions": "npm run build && node tests/sessions.mjs",
     "package:mac": "electron-builder --mac dmg --universal --publish never",

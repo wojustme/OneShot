@@ -60,8 +60,24 @@ try {
     await key(k)
     await drag(editor, x + a * width, y + b * height, x + c * width, y + d * height)
   }
+  assert.equal(await editor.locator('.stage > canvas').count(), 0)
   await figure('r', 0.03, 0.04, 0.47, 0.2)
+  await editor.evaluate(() => {
+    const ctx = document.querySelector('.stage > canvas').getContext('2d')
+    const clear = ctx.clearRect.bind(ctx)
+    window.committedRedraws = 0
+    ctx.clearRect = (...args) => {
+      window.committedRedraws++
+      clear(...args)
+    }
+  })
   await figure('a', 0.49, 0.24, 0.72, 0.4)
+  await editor.waitForSelector('.toolrow')
+  assert.equal(
+    await editor.evaluate(() => window.committedRedraws),
+    1,
+    'Only redraw the existing marks on commit',
+  )
   await figure('e', 0.81, 0.36, 0.93, 0.52)
   await figure('m', 0.05, 0.84, 0.25, 0.9)
   await figure('p', 0.2, 0.62, 0.31, 0.49)

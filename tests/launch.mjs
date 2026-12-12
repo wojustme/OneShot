@@ -2,9 +2,9 @@ import { _electron as electron } from 'playwright-core'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-export async function launch(executablePath) {
+export async function launch(executablePath, profile) {
   mkdirSync('.test-data', { recursive: true })
-  const folder = mkdtempSync(resolve('.test-data/profile-'))
+  const folder = profile ?? mkdtempSync(resolve('.test-data/profile-'))
   const args = ['--user-data-dir=' + folder, ...(executablePath ? [] : ['.'])]
   const app = await electron.launch({ executablePath, args, timeout: 20000 })
   app.process().stderr.on('data', (data) => {
@@ -17,7 +17,7 @@ export async function launch(executablePath) {
     try {
       await app.close()
     } finally {
-      rmSync(folder, { recursive: true, force: true })
+      if (!profile) rmSync(folder, { recursive: true, force: true })
     }
   }
   return { app, home, shutdown }

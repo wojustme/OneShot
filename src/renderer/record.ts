@@ -12,8 +12,11 @@ export async function record(
   video.muted = true
   video.srcObject = source
   let timer = 0
+  let released = false
   let output: MediaStream | undefined
   function release() {
+    if (released) return
+    released = true
     clearInterval(timer)
     for (const track of [...source.getTracks(), ...(output?.getTracks() ?? [])]) track.stop()
     video.srcObject = null
@@ -26,8 +29,18 @@ export async function record(
     canvas.width = crop.width - (crop.width % 2)
     canvas.height = crop.height - (crop.height % 2)
     const ctx = canvas.getContext('2d', { alpha: false })!
-    const paint = () =>
+    // Keep the timer working while an overlapping control window is hidden.
+    // Avoid recopying the same frame, with a low-rate heartbeat for static WebM duration.
+    let frames = -1
+    let lastPaint = 0
+    const paint = () => {
+      const current = video.getVideoPlaybackQuality().totalVideoFrames
+      const now = performance.now()
+      if (current > 0 && current === frames && now - lastPaint < 500) return
       ctx.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height)
+      frames = current
+      lastPaint = now
+    }
     output = canvas.captureStream(24)
     const recorder = new MediaRecorder(output, { mimeType: 'video/webm;codecs=vp8', videoBitsPerSecond: 5e6 })
     const chunks: Blob[] = []

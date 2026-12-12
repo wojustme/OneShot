@@ -4,14 +4,9 @@ import type { Init } from '../shared/model'
 import { api, close, encode, useNotice } from './common'
 import { windowLayout } from '../shared/geometry'
 
-async function compose(urls: string[], vertical: boolean) {
+async function compose(images: Uint8Array<ArrayBuffer>[], vertical: boolean) {
   const sources = await Promise.all(
-    urls.map(async (url) => {
-      const img = new Image()
-      img.src = url
-      await img.decode()
-      return img
-    }),
+    images.map((png) => createImageBitmap(new Blob([png], { type: 'image/png' }))),
   )
   const layout = windowLayout(sources, vertical)
   const out = document.createElement('canvas')
@@ -22,6 +17,7 @@ async function compose(urls: string[], vertical: boolean) {
   ctx.fillRect(0, 0, out.width, out.height)
   ctx.imageSmoothingQuality = 'high'
   layout.frames.forEach((r, i) => ctx.drawImage(sources[i], r.x, r.y, r.width, r.height))
+  for (const image of sources) image.close()
   return encode(out)
 }
 
@@ -35,8 +31,8 @@ export function Picker({ page }: { page: Extract<Init, { kind: 'picker' }> }) {
     if (busy || !ids.length) return
     setBusy(true)
     void run(async () => {
-      const urls = await api.choose(ids)
-      if (urls.length) await api.edit(await compose(urls, vertical))
+      const images = await api.choose(ids)
+      if (images.length) await api.edit(await compose(images, vertical))
     }).finally(() => setBusy(false))
   }
   useEffect(() => {

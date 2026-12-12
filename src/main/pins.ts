@@ -1,5 +1,6 @@
+import type { Picture } from './image'
 import { copyImage } from './clipboard'
-import { BrowserWindow, clipboard, Menu, screen, type NativeImage, type Rectangle } from 'electron'
+import { BrowserWindow, clipboard, Menu, screen, type Rectangle } from 'electron'
 import { create, floating, inView, on, send } from './windows'
 import { clamp, fit, move } from '../shared/geometry'
 import { current } from './capture'
@@ -7,7 +8,7 @@ import { save } from './files'
 import type { Api } from '../shared/model'
 
 interface Pin {
-  content: NativeImage | string
+  content: Picture | string
   original: Rectangle
   zoom: number
   rounded: boolean
@@ -33,8 +34,8 @@ export function clearPins() {
   for (const pin of pins.keys()) pin.destroy()
 }
 
-export function pinImage(image: NativeImage, location?: Rectangle) {
-  const { width, height } = image.getSize()
+export function pinImage(image: Picture, location?: Rectangle) {
+  const { width, height } = image
   const area = location ? screen.getDisplayMatching(location).workArea : current().workArea
   const original = location
     ? move(
@@ -62,9 +63,9 @@ export function pinText(text: string) {
   createPin(text, fit(width, height, area))
 }
 
-function createPin(content: NativeImage | string, original: Rectangle) {
+function createPin(content: Picture | string, original: Rectangle) {
   const isText = typeof content === 'string'
-  const win = create(isText ? { kind: 'pin', text: content } : { kind: 'pin', url: content.toDataURL() }, {
+  const win = create(isText ? { kind: 'pin', text: content } : { kind: 'pin', source: content.png }, {
     ...original,
     frame: false,
     resizable: isText,
@@ -106,7 +107,7 @@ function zoom(win: BrowserWindow, delta: number) {
   win.setBounds(move({ x, y, width, height }, 0, 0, area))
 }
 export function setupPins(
-  edit: (image: NativeImage) => void,
+  edit: (image: Picture) => void,
   report: (error: unknown) => void,
   changed: () => void,
 ) {

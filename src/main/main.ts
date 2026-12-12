@@ -1,7 +1,9 @@
 import { app, clipboard, dialog, nativeTheme, shell, screen } from 'electron'
+import { setupFrames } from './frames'
 import { setupMenus } from './menus'
 import { readFile } from 'node:fs/promises'
-import { mac, PermissionError, decode, recognize } from './capture'
+import { imported, picture } from './image'
+import { mac, PermissionError, recognize } from './capture'
 import { copyImage, pasteContent } from './clipboard'
 import { save } from './files'
 import { pinImage, pinText, setupPins, pinStatus } from './pins'
@@ -23,6 +25,7 @@ else
     })
 
 function boot() {
+  setupFrames()
   let prefs = store.preferences()
   let conflicts: string[] = []
   nativeTheme.themeSource = prefs.theme
@@ -42,11 +45,11 @@ function boot() {
   )
   const workflow = new Workflow(home, () => prefs, report)
   const openHome = () => (workflow.active ? workflow.focus() : show(home))
-  const state = () => ({
+  const state = async () => ({
     prefs,
     conflicts,
     pins: pinStatus(),
-    items: store.recent(),
+    items: await store.recent(),
     version: app.getVersion(),
   })
   function report(e: unknown) {
@@ -62,7 +65,7 @@ function boot() {
     const image = await pasteContent(pin)
     if (typeof image === 'string') pinText(image)
     else if (pin) pinImage(image)
-    else workflow.editor(image)
+    else workflow.editor(image.png)
   }
   const pinClipboard = () => paste(true).catch(report)
   const settings = () => {
@@ -94,6 +97,7 @@ function boot() {
   })
 
   on('state', ['home'], state)
+  on('thumbnail', ['home'], (_, id) => store.thumbnail(id))
   on('configure', ['home'], (_, patch: Partial<Preferences>) => {
     const next = store.savePreferences({ ...prefs, ...patch })
     const change =
@@ -124,16 +128,16 @@ function boot() {
       properties: ['openFile'],
       filters: [{ name: '图片', extensions: ['png', 'jpeg', 'jpg'] }],
     })
-    if (!result.canceled) workflow.editor(decode(await readFile(result.filePaths[0])))
+    if (!result.canceled) workflow.editor(imported(await readFile(result.filePaths[0])))
   })
   on('paste', ['home'], (_, pin) => paste(pin))
-  on('edit', ['home', 'session', 'picker'], (win, data) => workflow.editor(decode(data), win !== home))
+  on('edit', ['home', 'session', 'picker'], (win, data) => workflow.editor(imported(data), win !== home))
   on('history', ['home'], async (_, id, action) => {
     if (action === 'clear') store.clear()
     else if (action === 'delete') store.remove(id)
     else {
-      const image = store.getImage(id)
-      if (action === 'edit') workflow.editor(image)
+      const image = await store.getImage(id)
+      if (action === 'edit') workflow.editor(image.png)
       if (action === 'pin') pinImage(image)
       if (action === 'copy') await copyImage(image)
       if (action === 'save') {
@@ -144,16 +148,16 @@ function boot() {
     return true
   })
   on('finish', ['editor'], (win, payload) =>
-    workflow.finish(win, payload.action, decode(payload.png), payload.bounds, payload.inset),
+    workflow.finish(win, payload.action, picture(payload.png), payload.bounds, payload.inset),
   )
   on('text', ['editor'], async (_, value, action) => {
     if (action === 'pin') pinText(value)
     else await clipboard.writeText(value)
     workflow.end()
   })
-  on('ocr', ['editor'], (_, bytes) => recognize(decode(bytes)))
+  on('ocr', ['editor'], (_, bytes) => recognize(picture(bytes)))
   setupPins(
-    (img) => workflow.editor(img),
+    (img) => workflow.editor(img.png),
     report,
     () => send(home, { kind: 'pins', pins: pinStatus() }),
   )

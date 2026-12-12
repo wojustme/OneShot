@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownToLine, Check, GripVertical, LoaderCircle, Square, Undo2, X } from 'lucide-react'
-import type { Init } from '../shared/model'
+import { videoChunkSize, type Init } from '../shared/model'
 import { api, close, errorText } from './common'
 import { Scroll } from './scroll'
 import { record } from './record'
@@ -23,7 +23,7 @@ export function Session({ page }: { page: Page }) {
     </div>
   )
 }
-function Stitch({ first }: { first?: string }) {
+function Stitch({ first }: { first?: Uint8Array<ArrayBuffer> }) {
   const [scroll] = useState(() => new Scroll())
   const [busy, setBusy] = useState(false)
   const [message, set] = useState('')
@@ -88,11 +88,13 @@ function Movie({ page }: { page: Page }) {
     return () => clearInterval(id)
   }, [since])
   function failed(e: unknown) {
+    stop.current = undefined
     start(0)
     wait(false)
     set(errorText(e))
   }
   function finish(blob: Blob) {
+    stop.current = undefined
     start(0)
     wait(false)
     setFile(blob)
@@ -117,13 +119,23 @@ function Movie({ page }: { page: Page }) {
   }
   useStop(end)
   async function save() {
-    if (!file) return
+    if (!file || busy) return
     wait(true)
+    set('')
+    let opened = false
     try {
-      await api.saveVideo(new Uint8Array(await file.arrayBuffer()))
-      wait(false)
+      opened = await api.saveVideo(file.size)
+      if (!opened) return
+      // Wait for the previous disk write before reading the next slice into JS memory.
+      for (let i = 0; i < file.size; i += videoChunkSize) {
+        const chunk = file.slice(i, i + videoChunkSize)
+        await api.videoChunk(new Uint8Array(await chunk.arrayBuffer()))
+      }
     } catch (e) {
+      if (opened) await api.videoChunk(null).catch(() => {})
       failed(e)
+    } finally {
+      wait(false)
     }
   }
   const label = since
