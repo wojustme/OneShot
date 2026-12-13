@@ -9,6 +9,7 @@ const bridge: Bridge = {
   init: method('init'),
   thumbnail: method('thumbnail'),
   state: method('state'),
+  loginItem: method('loginItem'),
   configure: method('configure'),
   start: method('start'),
   choose: method('choose'),

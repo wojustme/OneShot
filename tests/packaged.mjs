@@ -3,6 +3,7 @@ import { access, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { actions } from './actions.mjs'
 import { launch } from './launch.mjs'
+import { verifyLogin } from './login.mjs'
 
 const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 assert.ok(process.argv[2], 'Pass the executable from the installed app')
@@ -14,6 +15,21 @@ try {
   assert.equal(await home.evaluate(async () => (await window.shot.state()).version), version)
   const resources = await app.evaluate(() => process.resourcesPath)
   await access(join(resources, process.platform === 'darwin' ? 'ocr-mac' : 'ocr.ps1'))
+
+  // Only exercise the native registration on disposable GitHub-hosted runners.
+  if (process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted') {
+    const login = (enabled) => home.evaluate((value) => window.shot.loginItem(value), enabled)
+    assert.equal(await login(), 'disabled')
+    try {
+      const result = await login(true)
+      assert.ok(result === 'enabled' || (process.platform === 'darwin' && result === 'approval'))
+      assert.equal(await login(), result)
+      console.log('Verified native login item', process.platform, result)
+    } finally {
+      assert.equal(await login(false), 'disabled')
+      assert.equal(await login(), 'disabled')
+    }
+  }
 
   // Exercise both renderer windows and the preload bridge without capturing the runner's screen.
   const editor = await next(
@@ -66,3 +82,4 @@ try {
 } finally {
   await shutdown()
 }
+await verifyLogin(resolve(process.argv[2]))

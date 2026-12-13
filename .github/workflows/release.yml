@@ -67,7 +67,10 @@ jobs:
           codesign --verify --deep --strict "$app"
           lipo "$app/Contents/MacOS/OneShot" -verify_arch arm64 x86_64
           lipo "$app/Contents/Resources/ocr-mac" -verify_arch arm64 x86_64
-          node tests/packaged.mjs "$app/Contents/MacOS/OneShot"
+          installed="/Applications/OneShot.app"
+          test ! -e "$installed"
+          ditto "$app" "$installed"
+          node tests/packaged.mjs "$installed/Contents/MacOS/OneShot"
       - name: Install EXE and launch OneShot
         if: runner.os == 'Windows'
         env:

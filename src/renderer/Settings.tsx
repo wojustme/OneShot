@@ -1,6 +1,73 @@
-import { useState, type KeyboardEvent } from 'react'
-import { defaults, type State, type Preferences } from '../shared/model'
+import { useEffect, useId, useState, type KeyboardEvent } from 'react'
+import { defaults, type LoginStatus, type State, type Preferences } from '../shared/model'
 import { api, errorText, Keys, Modal, mod } from './common'
+
+type ToggleProps = {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  desc?: string
+  disabled?: boolean
+}
+function Toggle({ label, checked, onChange, desc, disabled }: ToggleProps) {
+  const id = useId()
+  return (
+    <div className="row">
+      <div>
+        {label}
+        {desc && <small id={id}>{desc}</small>}
+      </div>
+      <button
+        aria-label={label}
+        aria-describedby={desc ? id : undefined}
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+      />
+    </div>
+  )
+}
+
+function LoginToggle() {
+  const [status, setStatus] = useState<LoginStatus>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function sync(enabled?: boolean) {
+    setBusy(true)
+    try {
+      setStatus(await api.loginItem(enabled))
+      setError('')
+    } catch {
+      setError(
+        api.mac
+          ? '请从「应用程序」打开 OneShot，并检查系统设置中的登录项。'
+          : '请在 Windows 设置的「应用 → 启动」中检查 OneShot。',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    const refresh = () => void sync()
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [])
+
+  let desc = '登录后在后台运行，可直接用快捷键截图。'
+  if (status === 'unavailable') desc = '安装 OneShot 后可开启。'
+  if (status === 'approval') desc = '请在系统设置的「通用 → 登录项与扩展」中允许 OneShot。'
+  return (
+    <Toggle
+      label="开机启动"
+      checked={status === 'enabled'}
+      disabled={busy || !status || status === 'unavailable' || status === 'approval'}
+      desc={error || desc}
+      onChange={sync}
+    />
+  )
+}
 
 type SettingsProps = { state: State; update: (s: State) => void; close: () => void; keysOnly: boolean }
 export function Settings({ state, update, close, keysOnly }: SettingsProps) {
@@ -53,18 +120,7 @@ export function Settings({ state, update, close, keysOnly }: SettingsProps) {
     </div>
   )
   const toggle = (name: 'magnifier' | 'history' | 'pinCopy' | 'saveCopy', label: string, desc?: string) => (
-    <div className="row">
-      <div>
-        {label}
-        {desc && <small>{desc}</small>}
-      </div>
-      <button
-        aria-label={label}
-        role="switch"
-        aria-checked={prefs[name]}
-        onClick={() => save({ [name]: !prefs[name] })}
-      />
-    </div>
+    <Toggle label={label} desc={desc} checked={prefs[name]} onChange={(value) => save({ [name]: value })} />
   )
   return (
     <Modal title={keysOnly ? '键盘快捷键' : '偏好设置'} close={close}>
@@ -83,6 +139,7 @@ export function Settings({ state, update, close, keysOnly }: SettingsProps) {
                 <option value="dark">深色</option>
               </select>
             </div>
+            <LoginToggle />
             {toggle('magnifier', '框选时显示放大镜')}
             {toggle('saveCopy', '保存截图时同时复制图片')}
             {toggle('pinCopy', '贴图时同时复制图片')}

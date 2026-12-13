@@ -5,6 +5,7 @@ export type Capture = 'area' | 'full' | 'window'
 export type Output = 'copy' | 'save' | 'pin'
 export const videoChunkSize = 4 * 1024 * 1024
 export type Mode = 'scroll' | 'record'
+export type LoginStatus = 'enabled' | 'disabled' | 'approval' | 'unavailable'
 export type Preferences = {
   theme: 'light' | 'dark' | 'system'
   captureKey: string
@@ -64,6 +65,7 @@ export type Api = {
   init(): Promise<Init>
   thumbnail(id: string): Promise<string>
   state(): Promise<State>
+  loginItem(enabled?: boolean): Promise<LoginStatus>
   configure(patch: Partial<Preferences>): Promise<State>
   start(mode: Capture, delay?: number): Promise<void>
   choose(ids: string[]): Promise<Bytes[]>

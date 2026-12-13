@@ -1,6 +1,7 @@
 import { app, clipboard, dialog, nativeTheme, shell, screen } from 'electron'
 import { setupFrames } from './frames'
 import { setupMenus } from './menus'
+import { launchedAtLogin, loginFlag, loginItem, windowsAppId } from './login'
 import { readFile } from 'node:fs/promises'
 import { imported, picture } from './image'
 import { mac, PermissionError, recognize } from './capture'
@@ -13,6 +14,7 @@ import { Workflow } from './workflow'
 import type { Capture, Preferences } from '../shared/model'
 
 app.name = 'OneShot'
+if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(windowsAppId)
 let quitting = false
 if (!app.requestSingleInstanceLock()) app.quit()
 else
@@ -26,6 +28,7 @@ else
 
 function boot() {
   setupFrames()
+  const background = launchedAtLogin(app)
   let prefs = store.preferences()
   let conflicts: string[] = []
   nativeTheme.themeSource = prefs.theme
@@ -37,6 +40,7 @@ function boot() {
       height: 628,
       minWidth: 720,
       minHeight: 520,
+      paintWhenInitiallyHidden: !background,
       titleBarStyle: 'hidden',
       trafficLightPosition: { x: 20, y: 21 },
       fullscreenable: false,
@@ -45,11 +49,12 @@ function boot() {
   )
   const workflow = new Workflow(home, () => prefs, report)
   const openHome = () => (workflow.active ? workflow.focus() : show(home))
+  let deferHistory = background
   const state = async () => ({
     prefs,
     conflicts,
     pins: pinStatus(),
-    items: await store.recent(),
+    items: deferHistory ? [] : await store.recent(),
     version: app.getVersion(),
   })
   function report(e: unknown) {
@@ -80,14 +85,22 @@ function boot() {
     captureOrStop: () => (workflow.live ? workflow.stop() : void start('area')),
   })
   conflicts = updateShortcuts(prefs)
-  home.once('ready-to-show', () => show(home))
+  if (background) {
+    // A never-shown renderer can still report document.visibilityState as visible.
+    home.once('show', () => {
+      deferHistory = false
+      send(home, { kind: 'refresh' })
+    })
+  } else home.once('ready-to-show', () => show(home))
   home.on('close', (event) => {
     if (!quitting) {
       event.preventDefault()
       home.hide()
     }
   })
-  app.on('second-instance', openHome)
+  app.on('second-instance', (_, argv) => {
+    if (!argv.includes(loginFlag)) openHome()
+  })
   app.on('activate', openHome)
   app.on('before-quit', () => {
     quitting = true
@@ -97,6 +110,7 @@ function boot() {
   })
 
   on('state', ['home'], state)
+  on('loginItem', ['home'], (_, enabled) => loginItem(app, enabled))
   on('thumbnail', ['home'], (_, id) => store.thumbnail(id))
   on('configure', ['home'], (_, patch: Partial<Preferences>) => {
     const next = store.savePreferences({ ...prefs, ...patch })
