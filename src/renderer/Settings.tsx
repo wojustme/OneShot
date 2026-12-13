@@ -1,4 +1,12 @@
-import { createElement, useEffect, useId, useState, type KeyboardEvent } from 'react'
+import {
+  createElement,
+  startTransition,
+  useEffect,
+  useId,
+  useOptimistic,
+  useState,
+  type KeyboardEvent,
+} from 'react'
 import { ChevronDown, Monitor, Moon, Sun } from 'lucide-react'
 import {
   shortcutDefaults,
@@ -92,6 +100,7 @@ function LoginToggle() {
 type SettingsProps = { state: State; update: (s: State) => void; close: () => void; keysOnly: boolean }
 export function Settings({ state, update, close, keysOnly }: SettingsProps) {
   const { prefs, conflicts } = state
+  const [theme, previewTheme] = useOptimistic(prefs.theme)
   const [recording, record] = useState('')
   const [error, setError] = useState('')
   const save = async (patch: Partial<Preferences>) => {
@@ -138,8 +147,14 @@ export function Settings({ state, update, close, keysOnly }: SettingsProps) {
               <select
                 className="theme-select"
                 aria-label="外观"
-                value={prefs.theme}
-                onChange={(e) => save({ theme: e.target.value as Preferences['theme'] })}
+                value={theme}
+                onChange={(e) => {
+                  const value = e.currentTarget.value as Preferences['theme']
+                  startTransition(async () => {
+                    previewTheme(value)
+                    await save({ theme: value })
+                  })
+                }}
               >
                 <button type="button">
                   {createElement('selectedcontent')}
