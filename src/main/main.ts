@@ -48,15 +48,23 @@ function boot() {
     },
   )
   const workflow = new Workflow(home, () => prefs, report)
-  const openHome = () => (workflow.active ? workflow.focus() : show(home))
   let deferHistory = background
+  function showHome() {
+    show(home)
+    // macOS can make the window visible without emitting a native 'show' event.
+    if (deferHistory) {
+      deferHistory = false
+      send(home, { kind: 'refresh' })
+    }
+  }
+  const openHome = () => (workflow.active ? workflow.focus() : showHome())
   const state = async () => {
     const items = deferHistory ? [] : await store.recent()
     // Use the latest switches even if another change arrived while reading history.
     return { prefs, conflicts, pins: pinStatus(), items, version: app.getVersion() }
   }
   function report(e: unknown) {
-    show(home)
+    showHome()
     send(home, {
       kind: 'notice',
       message: e instanceof Error ? e.message : String(e),
@@ -83,13 +91,7 @@ function boot() {
     captureOrStop: () => (workflow.live ? workflow.stop() : void start('area')),
   })
   conflicts = updateShortcuts(prefs)
-  if (background) {
-    // A never-shown renderer can still report document.visibilityState as visible.
-    home.once('show', () => {
-      deferHistory = false
-      send(home, { kind: 'refresh' })
-    })
-  } else home.once('ready-to-show', () => show(home))
+  if (!background) home.once('ready-to-show', showHome)
   home.on('close', (event) => {
     if (!quitting) {
       event.preventDefault()
