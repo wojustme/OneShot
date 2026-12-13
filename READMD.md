@@ -45,7 +45,7 @@ npm start
 | `npm run test:perf` | 在临时目录生成 30 张 4K 测试图和 64 MiB 模拟录屏，记录首页、图片打开及保存耗时，检查分块保存时的内存和文件内容 |
 | `npm run test:displays` | 调用真实屏幕采集，检查显示器、选区与像素尺寸 |
 | `npm run test:sessions` | 在主屏打开临时窗口，测试滚动拼接与短录屏 |
-| `node tests/packaged.mjs "可执行文件路径"` | 启动打包后的应用，检查版本、OCR 资源、图片编辑器、截图颜色通道、后台启动、快捷键注册与释放 |
+| `node tests/packaged.mjs "可执行文件路径"` | 启动打包后的应用，检查版本、OCR 资源、外观与延时菜单、图片编辑器、截图颜色通道、后台启动、快捷键注册与释放 |
 
 界面测试需要图形桌面，OCR 测试需要英文识别能力。真实屏幕测试另需系统授权，请保持测试窗口可见。CI 的安装验证使用随应用提供的插画，无需屏幕录制权限。
 
@@ -75,40 +75,43 @@ npm start
 - 只有推送与项目版本一致的 `v主版本.次版本.修订号` 标签才会发布正式版。两个平台全部通过后，独立的发布任务下载本次构建的两个文件，生成 `SHA256SUMS.txt`，再一起创建 GitHub Release。
 - 构建任务只读。发布任务使用 GitHub 自动提供的 `GITHUB_TOKEN` 和仓库内容写入权限，不需要配置个人令牌。
 
-例如，从 0.2.0 发布到 0.2.1 时，先在 `main` 更新版本与锁文件。可按 [v0.2.0 示例](docs/releases/v0.2.0.md) 编写 `docs/releases/v0.2.1.md`。缺少该文件时，GitHub 会自动生成说明。
+发布修订版本时，先在 `main` 更新版本与锁文件，再更新 README 的安装包链接和更新摘要。参照 [v0.2.1 示例](docs/releases/v0.2.1.md) 编写对应版本的发布说明。缺少该文件时，GitHub 会自动生成说明。
 
 ```sh
 npm version patch --no-git-tag-version
+version=$(node -p 'require("./package.json").version')
+# 更新 README.md 和 docs/releases/v$version.md 后继续
 npm run format:check
 npm test
-git add package.json package-lock.json docs/releases
-git commit -m "Release OneShot 0.2.1"
+git add package.json package-lock.json README.md "docs/releases/v$version.md"
+git commit -m "Release OneShot $version"
 git push origin main
 ```
 
 确认本次提交在 Actions 的两个构建都通过后，在同一提交上创建并推送标签。
 
 ```sh
-git tag -a v0.2.1 -m "OneShot v0.2.1"
-git push origin v0.2.1
+version=$(node -p 'require("./package.json").version')
+git tag -a "v$version" -m "OneShot v$version"
+git push origin "v$version"
 ```
 
 在 [Actions](https://github.com/wojustme/OneShot/actions) 查看标签对应的运行记录。若网络中断，可以在该次运行中重试失败的任务。已经公开的版本需要更改文件时，请发布新的修订号。
 
 ## 校验安装包
 
-在同一版 Release 下载对应的安装包与 `SHA256SUMS.txt`，在下载目录中执行下方命令，对照相应文件名后的版本和校验值。以下以 0.2.0 为例。
+从 [v0.2.1 Release](https://github.com/wojustme/OneShot/releases/tag/v0.2.1) 下载对应的安装包与 [SHA256SUMS.txt](https://github.com/wojustme/OneShot/releases/download/v0.2.1/SHA256SUMS.txt)，在下载目录中执行下方命令。
 
 **macOS**
 
 ```sh
-grep 'OneShot-0.2.0-mac-universal.dmg$' SHA256SUMS.txt | shasum -a 256 -c -
+grep -F 'OneShot-0.2.1-mac-universal.dmg' SHA256SUMS.txt | shasum -a 256 -c -
 ```
 
 **Windows PowerShell**
 
 ```powershell
-$file = 'OneShot-0.2.0-win-x64-Setup.exe'
+$file = 'OneShot-0.2.1-win-x64-Setup.exe'
 $hash = (Get-FileHash -Algorithm SHA256 $file).Hash
 (Get-Content .\SHA256SUMS.txt) -contains "$hash  $file"
 ```

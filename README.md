@@ -5,9 +5,18 @@
 
 OneShot 是一款适用于 **macOS 和 Windows** 的中文截图工具。可以框选屏幕、标注图片、拼接长截图，也可以把图片和文字置顶在桌面上。截图、录屏和文字识别都在本机完成。
 
-[下载正式版](https://github.com/wojustme/OneShot/releases/latest) · [快捷键](#截图和标注) · [性能测试](docs/performance.md) · [开发与发布](READMD.md) · [反馈问题](https://github.com/wojustme/OneShot/issues)
+[下载 macOS 通用版](https://github.com/wojustme/OneShot/releases/download/v0.2.1/OneShot-0.2.1-mac-universal.dmg) · [下载 Windows x64 版](https://github.com/wojustme/OneShot/releases/download/v0.2.1/OneShot-0.2.1-win-x64-Setup.exe) · [安装说明](#安装与启动) · [快捷键](#截图和标注) · [开发与发布](READMD.md) · [反馈问题](https://github.com/wojustme/OneShot/issues)
 
 ![OneShot 主窗口](docs/home.png)
+
+## v0.2.1 更新
+
+- **开机启动** · 可在「偏好设置」中开启，默认关闭。登录后 OneShot 在后台待命，手动打开时再显示主窗口并加载历史。
+- **快捷键独立开关** · 截图、剪贴板贴图和贴图显隐可以分别停用，原有按键组合会保留。升级后无需重新配置。
+- **下拉菜单** · 外观选择新增主题图标和选中标记，延时截图支持方向键选择、Enter 确认和 Esc 收起。修复了切换主题时文字短暂显示旧值的问题。
+- **大图与录屏** · 历史预览按需加载，减少高分辨率截图和标注时的重复处理。录屏分块保存，全部写入完成后才替换目标文件。
+
+[完整发布说明](https://github.com/wojustme/OneShot/releases/tag/v0.2.1) · [性能实测](#性能实测) · [与 v0.2.0 比较](https://github.com/wojustme/OneShot/compare/v0.2.0...v0.2.1)
 
 ## 第一次截图
 
@@ -21,20 +30,22 @@ OneShot 是一款适用于 **macOS 和 Windows** 的中文截图工具。可以�
 
 ## 安装与启动
 
-在 [Releases](https://github.com/wojustme/OneShot/releases/latest) 的 **Assets** 中选择对应安装包。要试用主分支上的改动，可在 [Actions](https://github.com/wojustme/OneShot/actions/workflows/release.yml?query=branch%3Amain) 打开成功的构建，下载对应的 `OneShot-DMG` 或 `OneShot-EXE` 并解压。
+选择对应系统的安装包。升级前，请先从菜单栏或系统托盘退出正在运行的 OneShot。
 
-| 系统 | 下载文件 | 安装方法 |
+| 系统 | v0.2.1 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS · Apple 芯片与 Intel | `OneShot-版本号-mac-universal.dmg` | 打开磁盘映像，把 OneShot 拖入「应用程序」，然后推出磁盘映像 |
-| Windows · x64 | `OneShot-版本号-win-x64-Setup.exe` | 运行安装向导，选择安装目录，按提示完成安装 |
+| macOS · Apple 芯片与 Intel | [下载 DMG](https://github.com/wojustme/OneShot/releases/download/v0.2.1/OneShot-0.2.1-mac-universal.dmg) | 打开磁盘映像，把 OneShot 拖入「应用程序」，然后推出磁盘映像 |
+| Windows · x64 | [下载 EXE](https://github.com/wojustme/OneShot/releases/download/v0.2.1/OneShot-0.2.1-win-x64-Setup.exe) | 运行安装向导，选择安装目录，按提示完成安装 |
 
-Mac 包使用临时签名，尚未通过 Apple 公证。Windows 安装包未进行代码签名，系统可能提示来源未验证。请从本仓库下载，可用同一版本的 `SHA256SUMS.txt` [校验文件](READMD.md#校验安装包)。
+Mac 包使用临时签名，尚未通过 Apple 公证。Windows 安装包未进行代码签名，系统可能提示来源未验证。请从本仓库下载，可用 [SHA256SUMS.txt](https://github.com/wojustme/OneShot/releases/download/v0.2.1/SHA256SUMS.txt) [校验安装包](READMD.md#校验安装包)。
 
 - **首次截图** · macOS 提示时，在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」中允许 OneShot，再退出并重新打开。开发运行时可能显示为 Electron。只标注本地图片无需录屏权限。
-- **开机启动** · 安装后，在首页右上角的「偏好设置」中打开「开机启动」，默认关闭。下次登录系统后，OneShot 会在后台待命，按 Ctrl + 1 即可截图。手动打开应用仍会显示主窗口。在同一位置可关闭开机启动。
+- **开机启动** · 在首页右上角的「偏好设置」中打开「开机启动」。下次登录后，直接按已启用的截图快捷键即可开始截图。
 - **常驻与退出** · 关闭主窗口后，已开启的快捷键仍可用。从 macOS 菜单栏或 Windows 系统托盘打开主窗口、截图、贴图或退出。
 
 如果开机启动未生效，Mac 请先将 OneShot 移到「应用程序」再打开，并在「系统设置 → 通用 → 登录项与扩展」中检查 OneShot。Windows 可在「设置 → 应用 → 启动」中检查。返回 OneShot 的偏好设置时，开关会重新读取系统状态。
+
+历史版本见 [Releases](https://github.com/wojustme/OneShot/releases)。试用主分支的改动，可在 [Actions](https://github.com/wojustme/OneShot/actions/workflows/release.yml?query=branch%3Amain) 选择成功的构建，下载并解压 `OneShot-DMG` 或 `OneShot-EXE`。
 
 ## 常见用法
 
@@ -80,17 +91,17 @@ Mac 包使用临时签名，尚未通过 Apple 公证。Windows 安装包未进�
 
 ## 性能实测
 
-在同一台 Apple M3 Pro Mac 上，对比 [`v0.2.0`](https://github.com/wojustme/OneShot/releases/tag/v0.2.0) 和主分支的 [`4bb5086`](https://github.com/wojustme/OneShot/commit/4bb5086bac192afae1f5c1635657ff721f383a4b)。这些优化已合入主分支，`v0.2.0` 安装包仍为优化前的版本。
+在同一台 Apple M3 Pro Mac 上，用相同脚本对比两个版本的源码构建。首页耗时取两次平均值，截图、打开和保存耗时取五次中位数，录屏保存各测一次。
 
-| 典型操作 | v0.2.0 | 4bb5086 |
+| 典型操作 | v0.2.0 | v0.2.1 |
 | --- | ---: | ---: |
-| 有 30 张 4K 历史截图时启动到首页可用 | 1,660 ms | 494 ms |
-| 两块高分屏截图均完成解码 | 2,009 ms | 1,007 ms |
-| 打开 4K PNG 进入编辑器 | 236 ms | 161 ms |
-| 标注后保存，同时复制并写入历史 | 185 ms | 73 ms |
-| 保存约 64 MiB 模拟录屏时的内存峰值增量 | 358 MiB | 110 MiB |
+| 有 30 张 4K 历史截图时启动到首页可用 | 1,245.5 ms | 645 ms |
+| 模拟全屏截图进入编辑器 | 434 ms | 397 ms |
+| 打开 4K PNG 进入编辑器 | 265 ms | 157 ms |
+| 标注后保存，同时复制并写入历史 | 161 ms | 66 ms |
+| 保存约 64 MiB 模拟录屏时的工作集峰值增量 | 320 MiB | 102 MiB |
 
-双屏截图更快，但该场景的内存峰值增量从 657 MiB 升到了 694 MiB。以上数据仅代表本次 macOS 测试。完整的[逐轮数据、测量方法与复测命令](docs/performance.md)包含两种内存统计口径和 Windows 验证范围。
+新版首屏仅加载 8 张预览，第一次滚动看完所有预览可能更慢。以上数据仅反映本次 macOS 测试。[性能测试记录](docs/performance.md)包含逐轮数据、复测步骤，以及早期双屏测试中内存开销增加的情况。
 
 ## 从源码启动
 
