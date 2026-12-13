@@ -654,11 +654,21 @@ dialog::backdrop {
   color: #e87a48;
 }
 .hotkey {
+  margin-left: auto;
   min-width: 80px;
+  padding: 0 8px;
   background: var(--soft);
   border-radius: 7px;
   min-height: 28px;
   font-size: 12px;
+}
+.hotkey[data-enabled='false']:not(:focus) {
+  color: var(--dim);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.hotkey[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px #e87a48;
 }
 .hotkey kbd {
   border: none;
@@ -674,6 +684,7 @@ select {
   padding: 4px 7px;
 }
 [role='switch'] {
+  flex-shrink: 0;
   border-radius: 11px;
   background: #a2acbc;
   width: 36px;

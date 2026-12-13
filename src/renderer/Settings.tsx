@@ -1,30 +1,43 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
-import { defaults, type LoginStatus, type State, type Preferences } from '../shared/model'
+import {
+  shortcutDefaults,
+  shortcuts,
+  type ShortcutKey,
+  type LoginStatus,
+  type State,
+  type Preferences,
+} from '../shared/model'
 import { api, errorText, Keys, Modal, mod } from './common'
 
-type ToggleProps = {
+type SwitchProps = {
   label: string
   checked: boolean
   onChange: (checked: boolean) => void
-  desc?: string
+  describedBy?: string
   disabled?: boolean
 }
-function Toggle({ label, checked, onChange, desc, disabled }: ToggleProps) {
+function Switch({ label, checked, onChange, disabled, describedBy }: SwitchProps) {
+  return (
+    <button
+      aria-label={label}
+      aria-describedby={describedBy}
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+    />
+  )
+}
+
+function Toggle({ desc, ...props }: SwitchProps & { desc?: string }) {
   const id = useId()
   return (
     <div className="row">
       <div>
-        {label}
+        {props.label}
         {desc && <small id={id}>{desc}</small>}
       </div>
-      <button
-        aria-label={label}
-        aria-describedby={desc ? id : undefined}
-        role="switch"
-        aria-checked={checked}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-      />
+      <Switch {...props} describedBy={desc ? id : undefined} />
     </div>
   )
 }
@@ -55,7 +68,7 @@ function LoginToggle() {
     return () => window.removeEventListener('focus', refresh)
   }, [])
 
-  let desc = '登录后在后台运行，可直接用快捷键截图。'
+  let desc = '登录后在后台运行，不弹出主窗口。'
   if (status === 'unavailable') desc = '安装 OneShot 后可开启。'
   if (status === 'approval') desc = '请在系统设置的「通用 → 登录项与扩展」中允许 OneShot。'
   return (
@@ -82,8 +95,8 @@ export function Settings({ state, update, close, keysOnly }: SettingsProps) {
       setError(errorText(e))
     }
   }
-  function listen(e: KeyboardEvent, name: 'pinKey' | 'captureKey' | 'toggleKey') {
-    if (!recording) return
+  function listen(e: KeyboardEvent, name: ShortcutKey) {
+    if (recording !== name) return
     e.preventDefault()
     e.stopPropagation()
     if (e.key === 'Escape') {
@@ -105,20 +118,6 @@ export function Settings({ state, update, close, keysOnly }: SettingsProps) {
     record('')
     void save({ [name]: [...keys, code].join('+') })
   }
-  const shortcut = (label: string, name: 'captureKey' | 'pinKey' | 'toggleKey') => (
-    <div className="row">
-      <span>{label}</span>
-      <button
-        className="hotkey"
-        title="点击更改快捷键"
-        onClick={() => record(name)}
-        onBlur={() => record('')}
-        onKeyDown={(e) => listen(e, name)}
-      >
-        {recording === name ? '按下快捷键…' : <Keys value={prefs[name]} />}
-      </button>
-    </div>
-  )
   const toggle = (name: 'magnifier' | 'history' | 'pinCopy' | 'saveCopy', label: string, desc?: string) => (
     <Toggle label={label} desc={desc} checked={prefs[name]} onChange={(value) => save({ [name]: value })} />
   )
@@ -152,23 +151,36 @@ export function Settings({ state, update, close, keysOnly }: SettingsProps) {
         )}
         <div className="group-title">
           全局快捷键{' '}
-          <button
-            onClick={() =>
-              save({
-                captureKey: defaults.captureKey,
-                pinKey: defaults.pinKey,
-                toggleKey: defaults.toggleKey,
-              })
-            }
-          >
+          <button title="恢复默认组合并启用全部快捷键" onClick={() => save(shortcutDefaults)}>
             恢复默认
           </button>
         </div>
-        {shortcut('区域截图 / 结束录制', 'captureKey')}
-        {shortcut('剪贴板贴图', 'pinKey')}
-        {shortcut('隐藏 / 显示全部贴图', 'toggleKey')}
+        {shortcuts.map(({ key, enabled, label }) => (
+          <div className="row" key={key}>
+            <span>{label}</span>
+            <button
+              className="hotkey"
+              aria-label={'更改' + label + '快捷键，当前为 ' + prefs[key]}
+              aria-invalid={prefs[enabled] && conflicts.includes(prefs[key])}
+              data-enabled={prefs[enabled]}
+              title={prefs[enabled] ? '点击更改快捷键' : '已停用，仍可修改按键组合'}
+              onClick={() => record(key)}
+              onBlur={() => record('')}
+              onKeyDown={(e) => listen(e, key)}
+            >
+              {recording === key ? '按下快捷键…' : <Keys value={prefs[key]} />}
+            </button>
+            <Switch
+              label={label + '快捷键'}
+              checked={prefs[enabled]}
+              onChange={(value) => save({ [enabled]: value })}
+            />
+          </div>
+        ))}
         {(error || conflicts.length > 0) && (
-          <p className="warning">{error || '快捷键已被占用，请点击右侧的按键组合进行修改。'}</p>
+          <p role="alert" className="warning">
+            {error || '标出的快捷键已被占用，请更改组合或关闭该快捷键。'}
+          </p>
         )}
         {keysOnly ? (
           <>

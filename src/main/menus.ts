@@ -1,5 +1,5 @@
 import { app, globalShortcut, Menu, nativeImage, Tray } from 'electron'
-import type { Capture, Preferences } from '../shared/model'
+import { shortcuts, type Capture, type Preferences, type ShortcutKey } from '../shared/model'
 import { mac } from './capture'
 import { clearPins, togglePins } from './pins'
 import { asset } from './windows'
@@ -18,35 +18,41 @@ export function setupMenus({ openHome, settings, captureOrStop, start, pinClipbo
   tray.setToolTip('OneShot')
   if (!mac) tray.on('click', openHome)
 
+  const handlers = { captureKey: captureOrStop, pinKey: pinClipboard, toggleKey: togglePins }
+  const registered = new Map<ShortcutKey, string>()
   function updateShortcuts(prefs: Preferences) {
-    globalShortcut.unregisterAll()
-    const conflicts: string[] = []
-    const register = (key: string, run: () => void) => {
-      try {
-        if (!globalShortcut.register(key, run)) conflicts.push(key)
-      } catch {
-        conflicts.push(key)
+    // Release changed bindings first so that two actions can swap shortcuts.
+    for (const { key, enabled } of shortcuts) {
+      const previous = registered.get(key)
+      if (previous && (!prefs[enabled] || prefs[key] !== previous)) {
+        globalShortcut.unregister(previous)
+        registered.delete(key)
       }
     }
-    register(prefs.captureKey, captureOrStop)
-    register(prefs.pinKey, pinClipboard)
-    register(prefs.toggleKey, togglePins)
-    const shortcut = (key: string) => ({ accelerator: key, registerAccelerator: false })
+    const conflicts: string[] = []
+    const [capture, pin, toggle] = shortcuts.map(({ key, enabled, label }) => {
+      const click = handlers[key]
+      if (prefs[enabled] && !registered.has(key)) {
+        try {
+          if (globalShortcut.register(prefs[key], click)) registered.set(key, prefs[key])
+        } catch {
+          // Electron can either reject a binding or throw for an invalid accelerator.
+        }
+        if (!registered.has(key)) conflicts.push(prefs[key])
+      }
+      return { label, click, accelerator: registered.get(key), registerAccelerator: false }
+    })
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: '打开 OneShot', click: openHome },
         { type: 'separator' },
-        {
-          label: '区域截图 / 结束录制',
-          ...shortcut(prefs.captureKey),
-          click: captureOrStop,
-        },
+        capture,
         { label: '窗口截图', click: () => void start('window') },
         { label: '全屏截图', click: () => void start('full') },
         { label: '延时 3 秒截图', click: () => void start('area', 3) },
         { type: 'separator' },
-        { label: '剪贴板贴图', ...shortcut(prefs.pinKey), click: pinClipboard },
-        { label: '隐藏 / 显示全部贴图', ...shortcut(prefs.toggleKey), click: togglePins },
+        pin,
+        toggle,
         { label: '关闭所有贴图', click: clearPins },
         { type: 'separator' },
         { label: '偏好设置…', click: settings },

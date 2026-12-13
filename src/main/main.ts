@@ -11,7 +11,7 @@ import { pinImage, pinText, setupPins, pinStatus } from './pins'
 import * as store from './store'
 import { asset, create, on, send, show } from './windows'
 import { Workflow } from './workflow'
-import type { Capture, Preferences } from '../shared/model'
+import { shortcuts, type Capture, type Preferences } from '../shared/model'
 
 app.name = 'OneShot'
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(windowsAppId)
@@ -50,13 +50,11 @@ function boot() {
   const workflow = new Workflow(home, () => prefs, report)
   const openHome = () => (workflow.active ? workflow.focus() : show(home))
   let deferHistory = background
-  const state = async () => ({
-    prefs,
-    conflicts,
-    pins: pinStatus(),
-    items: deferHistory ? [] : await store.recent(),
-    version: app.getVersion(),
-  })
+  const state = async () => {
+    const items = deferHistory ? [] : await store.recent()
+    // Use the latest switches even if another change arrived while reading history.
+    return { prefs, conflicts, pins: pinStatus(), items, version: app.getVersion() }
+  }
   function report(e: unknown) {
     show(home)
     send(home, {
@@ -114,10 +112,9 @@ function boot() {
   on('thumbnail', ['home'], (_, id) => store.thumbnail(id))
   on('configure', ['home'], (_, patch: Partial<Preferences>) => {
     const next = store.savePreferences({ ...prefs, ...patch })
-    const change =
-      next.pinKey !== prefs.pinKey ||
-      next.captureKey !== prefs.captureKey ||
-      next.toggleKey !== prefs.toggleKey
+    const change = shortcuts.some(
+      ({ key, enabled }) => next[enabled] !== prefs[enabled] || next[key] !== prefs[key],
+    )
     prefs = next
     nativeTheme.themeSource = prefs.theme
     if (change) conflicts = updateShortcuts(prefs)

@@ -1,7 +1,7 @@
 import type { Frame } from './frames'
 import { buffer, type Picture } from './image'
 import { copyImage } from './clipboard'
-import { BrowserWindow, screen, session, desktopCapturer, type Display } from 'electron'
+import { BrowserWindow, screen, session, desktopCapturer, globalShortcut, type Display } from 'electron'
 import { setTimeout as wait } from 'node:timers/promises'
 import { bottom, right, clamp } from '../shared/geometry'
 import type { Capture, Mode, Output, Preferences, Rect } from '../shared/model'
@@ -327,8 +327,16 @@ export class Workflow {
         ? top + crop.height + 10
         : clamp(top - size.height - 10, workArea.y, bottom(workArea) - size.height)
     this.closeOthers()
+    const { captureKeyEnabled, captureKey } = this.prefs()
     const control = create(
-      { kind: 'session', mode, crop, firstFrame, size: localBounds(display) },
+      {
+        kind: 'session',
+        mode,
+        crop,
+        firstFrame,
+        size: localBounds(display),
+        captureShortcutActive: captureKeyEnabled && globalShortcut.isRegistered(captureKey),
+      },
       {
         ...size,
         hasShadow: false,

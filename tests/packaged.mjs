@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { actions } from './actions.mjs'
 import { launch } from './launch.mjs'
 import { verifyLogin } from './login.mjs'
+import { verifyShortcuts } from './shortcuts.mjs'
 
 const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 assert.ok(process.argv[2], 'Pass the executable from the installed app')
@@ -83,3 +84,4 @@ try {
   await shutdown()
 }
 await verifyLogin(resolve(process.argv[2]))
+await verifyShortcuts(resolve(process.argv[2]))

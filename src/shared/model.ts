@@ -6,11 +6,22 @@ export type Output = 'copy' | 'save' | 'pin'
 export const videoChunkSize = 4 * 1024 * 1024
 export type Mode = 'scroll' | 'record'
 export type LoginStatus = 'enabled' | 'disabled' | 'approval' | 'unavailable'
-export type Preferences = {
+export const shortcuts = [
+  { key: 'captureKey', enabled: 'captureKeyEnabled', label: '区域截图 / 结束录制' },
+  { key: 'pinKey', enabled: 'pinKeyEnabled', label: '剪贴板贴图' },
+  { key: 'toggleKey', enabled: 'toggleKeyEnabled', label: '隐藏 / 显示全部贴图' },
+] as const
+export type ShortcutKey = (typeof shortcuts)[number]['key']
+export const shortcutDefaults = {
+  captureKey: 'Control+1',
+  pinKey: 'Control+2',
+  toggleKey: 'Control+3',
+  captureKeyEnabled: true,
+  pinKeyEnabled: true,
+  toggleKeyEnabled: true,
+}
+export type Preferences = typeof shortcutDefaults & {
   theme: 'light' | 'dark' | 'system'
-  captureKey: string
-  pinKey: string
-  toggleKey: string
   saveCopy: boolean
   history: boolean
   magnifier: boolean
@@ -18,9 +29,7 @@ export type Preferences = {
 }
 export const defaults: Preferences = {
   theme: 'system',
-  captureKey: 'Control+1',
-  pinKey: 'Control+2',
-  toggleKey: 'Control+3',
+  ...shortcutDefaults,
   saveCopy: false,
   history: true,
   magnifier: true,
@@ -50,6 +59,7 @@ export type Init<Source = string> =
   | {
       kind: 'session'
       mode: Mode
+      captureShortcutActive: boolean
       crop: Rect
       firstFrame?: Bytes
       size: { width: number; height: number }

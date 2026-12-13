@@ -4,7 +4,7 @@ import { app, nativeImage } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { defaults, type Preferences, type Item } from '../shared/model'
+import { defaults, shortcuts, type Preferences, type Item } from '../shared/model'
 
 const dir = join(app.getPath('userData'), 'shots')
 const config = join(app.getPath('userData'), 'settings.json')
@@ -13,14 +13,19 @@ const cache = new Map<string, Item>()
 
 function check(value: unknown): Preferences {
   const options = { ...defaults, ...(value as Partial<Preferences>) }
-  const key = /^(?:(?:Control|Alt|Shift|Command)\+){1,4}(?:[A-Z0-9]|F(?:[1-9]|1[0-2]))$/
+  const keyPattern = /^(?:(?:Control|Alt|Shift|Command)\+){1,4}(?:[A-Z0-9]|F(?:[1-9]|1[0-2]))$/
   for (const k of Object.keys(defaults) as (keyof Preferences)[]) {
     if (typeof options[k] !== typeof defaults[k]) throw Error('设置值无效')
   }
   if (!['light', 'dark', 'system'].includes(options.theme)) throw Error('显示模式无效')
-  const keys = [options.captureKey, options.pinKey, options.toggleKey]
-  if (!keys.every((k) => key.test(k))) throw Error('快捷键需要修饰键和字母、数字或功能键')
-  if (new Set(keys).size !== keys.length) throw Error('三个全局快捷键不能重复')
+  const active = new Set<string>()
+  for (const { key, enabled } of shortcuts) {
+    const value = options[key]
+    if (!keyPattern.test(value)) throw Error('快捷键需要修饰键和字母、数字或功能键')
+    if (!options[enabled]) continue
+    if (active.has(value)) throw Error('已启用的快捷键不能重复，请先更改按键组合。')
+    active.add(value)
+  }
   return options
 }
 

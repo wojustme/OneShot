@@ -138,6 +138,11 @@ function Movie({ page }: { page: Page }) {
       wait(false)
     }
   }
+  const stopHint = page.captureShortcutActive
+    ? '截图快捷键可停止'
+    : api.mac
+      ? '可从菜单栏停止'
+      : '可从托盘停止'
   const label = since
     ? String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
     : file
@@ -147,7 +152,7 @@ function Movie({ page }: { page: Page }) {
     <div className="movie">
       <div title={message}>
         <strong>{message ? '录屏失败' : label}</strong>
-        <small>{message || (since ? '录制中 · 无声' : file ? 'WebM 视频' : '截图快捷键可停止')}</small>
+        <small>{message || (since ? '录制中 · 无声' : file ? 'WebM 视频' : stopHint)}</small>
       </div>
       <button
         disabled={busy}

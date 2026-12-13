@@ -127,6 +127,8 @@ export function Home() {
   if (!state) return <>{toast}</>
   const { prefs, items, conflicts } = state
   const title = conflicts.length ? '快捷键被占用，请修改' : '键盘快捷键'
+  const hint = (key: string, enabled: boolean) => (enabled && !conflicts.includes(key) ? '  ' + key : '')
+  const pinLabel = state.pins.hidden ? '显示全部贴图' : '隐藏全部贴图'
   return (
     <main
       className="home"
@@ -151,8 +153,8 @@ export function Home() {
           {state.pins.count > 0 && (
             <button
               className="toggle-pins"
-              aria-label={state.pins.hidden ? '显示全部贴图' : '隐藏全部贴图'}
-              title={(state.pins.hidden ? '显示全部贴图  ' : '隐藏全部贴图  ') + prefs.toggleKey}
+              aria-label={pinLabel}
+              title={pinLabel + hint(prefs.toggleKey, prefs.toggleKeyEnabled)}
               onClick={() => run(api.togglePins)}
             >
               {state.pins.hidden ? <EyeOff /> : <Eye />} {state.pins.count} 张贴图
@@ -193,7 +195,10 @@ export function Home() {
         <p>拖动框选屏幕区域，松开后即可标注</p>
         <button className="primary capture" onClick={() => run(() => api.start('area'))}>
           <Scan />
-          开始截图{!conflicts.includes(prefs.captureKey) && <Keys value={prefs.captureKey} />}
+          开始截图
+          {prefs.captureKeyEnabled && !conflicts.includes(prefs.captureKey) && (
+            <Keys value={prefs.captureKey} />
+          )}
         </button>
       </section>
       <nav className="actions">
@@ -232,7 +237,7 @@ export function Home() {
           )}
         </div>
         <button
-          title={'贴出剪贴板中的图片或文字  ' + prefs.pinKey}
+          title={'贴出剪贴板中的图片或文字' + hint(prefs.pinKey, prefs.pinKeyEnabled)}
           onClick={() => run(() => api.paste(true))}
         >
           <ClipboardPaste />
