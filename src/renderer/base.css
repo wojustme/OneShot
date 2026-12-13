@@ -364,43 +364,139 @@ kbd {
   height: 19px;
   stroke-width: 1.9;
 }
-.delay {
-  position: relative;
-}
 .delay > button {
+  anchor-name: --delay;
   width: 100%;
 }
-.delay > button svg:last-child {
+.theme-select,
+.theme-select::picker(select) {
+  appearance: base-select;
+}
+.theme-select {
+  width: 144px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition:
+    border-color 0.14s,
+    box-shadow 0.14s;
+}
+.theme-select::picker-icon {
+  display: none;
+}
+.theme-select > button,
+.theme-select selectedcontent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.theme-select > button {
+  justify-content: space-between;
+  width: 100%;
+}
+.theme-select:hover {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--edge));
+}
+.theme-select:open,
+.delay:has(:popover-open) > button {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.theme-select .dropdown-arrow,
+.delay > button .dropdown-arrow {
   width: 14px;
+  height: 14px;
+  stroke-width: 2;
   color: var(--dim);
+}
+.delay > button .dropdown-arrow {
   margin-left: -5px;
 }
-.catch {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
+.theme-select:open .dropdown-arrow,
+.delay:has(:popover-open) .dropdown-arrow {
+  color: var(--blue);
+  transform: rotate(180deg);
 }
-.popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  width: 100%;
+.theme-select::picker(select),
+#delay-menu {
+  width: anchor-size(width);
+  margin: 7px 0;
+  padding: 5px;
+  color: var(--ink);
   background: var(--card);
   border-radius: 12px;
-  padding: 5px;
   border: 1px solid var(--edge);
   box-shadow: var(--popup);
-  z-index: 3;
-}
-.popover button {
-  width: 100%;
-  border-radius: 7px;
-  padding: 8px;
   font-size: 13px;
 }
-.popover button:hover {
+#delay-menu {
+  position-anchor: --delay;
+  position-area: bottom;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+}
+.theme-select option,
+#delay-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  border-radius: 7px;
+  padding: 0 8px;
+  cursor: pointer;
+}
+.theme-select option:checked {
+  color: var(--blue);
+  background: color-mix(in srgb, var(--accent) 9%, var(--card));
+  font-weight: 550;
+}
+.theme-select option::checkmark {
+  order: 1;
+  margin-left: auto;
+  font-weight: 650;
+}
+.theme-select option:hover,
+#delay-menu button:hover {
   background: var(--hover);
 }
-.popover svg,
+.theme-select option:focus-visible,
+#delay-menu button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.theme-select selectedcontent svg,
+.theme-select option svg,
+#delay-menu svg {
+  width: 16px;
+  height: 16px;
+  color: var(--dim);
+}
+.theme-select selectedcontent svg,
+.theme-select option:is(:checked, :hover, :focus-visible) svg,
+#delay-menu button:is(:hover, :focus-visible) svg {
+  color: var(--blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dropdown-arrow {
+    transition: transform 0.16s ease;
+  }
+  .theme-select::picker(select):popover-open,
+  #delay-menu:popover-open {
+    animation: dropdown-in 0.12s ease-out;
+  }
+}
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
 .clear svg {
   width: 15px;
   height: 15px;
@@ -676,12 +772,6 @@ dialog::backdrop {
   font-size: 13px;
   min-width: 12px;
   padding: 0;
-}
-select {
-  border: 1px solid var(--edge);
-  background: var(--soft);
-  border-radius: 7px;
-  padding: 4px 7px;
 }
 [role='switch'] {
   flex-shrink: 0;

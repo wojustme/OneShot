@@ -1,4 +1,5 @@
 import { actions } from './actions.mjs'
+import { verifyDropdowns } from './dropdowns.mjs'
 import { launch } from './launch.mjs'
 import { resolve } from 'node:path'
 import { readFileSync, rmSync } from 'node:fs'
@@ -18,11 +19,7 @@ try {
     clipboard.read = async () => globalThis.testItems
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: path })
   }, filename)
-  await home.getByLabel('偏好设置').click()
-  await home.getByLabel('外观').selectOption('dark')
-  await until(() => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors))
-  await home.getByLabel('外观').selectOption('light')
-  await home.getByLabel('关闭', { exact: true }).click()
+  await verifyDropdowns(home)
   const editor = await next(
     () =>
       home.evaluate(async () => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { access, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { actions } from './actions.mjs'
+import { verifyDropdowns } from './dropdowns.mjs'
 import { launch } from './launch.mjs'
 import { verifyLogin } from './login.mjs'
 import { verifyShortcuts } from './shortcuts.mjs'
@@ -16,6 +17,7 @@ try {
   assert.equal(await home.evaluate(async () => (await window.shot.state()).version), version)
   const resources = await app.evaluate(() => process.resourcesPath)
   await access(join(resources, process.platform === 'darwin' ? 'ocr-mac' : 'ocr.ps1'))
+  await verifyDropdowns(home)
 
   // Only exercise the native registration on disposable GitHub-hosted runners.
   if (process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted') {

@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+
+export async function verifyDropdowns(home) {
+  // Let Electron's theme changes reach the page instead of forcing Playwright's light theme.
+  await home.emulateMedia({ colorScheme: null })
+  await home.getByLabel('偏好设置').click()
+  const theme = home.getByRole('combobox', { name: '外观' })
+  await theme.click()
+  await home.getByRole('option', { name: '深色' }).click()
+  await home.waitForFunction(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  assert.equal(await theme.inputValue(), 'dark')
+  await theme.click()
+  await home.keyboard.press('ArrowUp')
+  await home.keyboard.press('Enter')
+  await home.waitForFunction(() => matchMedia('(prefers-color-scheme: light)').matches)
+  assert.equal(await theme.inputValue(), 'light')
+  await theme.click()
+  await home.keyboard.press('Escape')
+  assert.equal(await theme.isVisible(), true)
+  await home.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click()
+
+  const delay = home.getByRole('button', { name: '延时截图' })
+  const menu = home.getByRole('menu', { name: '延时截图' })
+  await delay.press('ArrowUp')
+  await menu.waitFor()
+  assert.equal(await menu.locator(':focus').textContent(), '10 秒后截图')
+  await home.keyboard.press('ArrowDown')
+  assert.equal(await menu.locator(':focus').textContent(), '3 秒后截图')
+  await home.keyboard.press('Escape')
+  await menu.waitFor({ state: 'hidden' })
+  assert.ok(await delay.evaluate((button) => button === document.activeElement))
+  await delay.click()
+  await menu.waitFor()
+  await home.locator('h1').click()
+  await menu.waitFor({ state: 'hidden' })
+  console.log('Theme selection, delay menu navigation, focus and dismissal passed')
+}

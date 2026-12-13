@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import {
   AppWindow,
   Check,
@@ -54,7 +54,58 @@ function Thumbnail({ id }: { id: string }) {
   return <img ref={image} src={source} alt={source ? '截图' : ''} />
 }
 
-type Panel = 'settings' | 'keys' | 'clear' | 'permission' | 'delay' | null
+function DelayMenu({ choose }: { choose: (seconds: number) => void }) {
+  const menu = useRef<HTMLDivElement>(null)
+  function navigate(e: ReactKeyboardEvent) {
+    const popup = menu.current!
+    if (e.key === 'Tab') return popup.hidePopover()
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+    e.preventDefault()
+    if (!popup.matches(':popover-open')) popup.showPopover()
+    const items = Array.from(popup.querySelectorAll('button'))
+    const current = items.findIndex((item) => item === document.activeElement)
+    const last = items.length - 1
+    const next = e.key === 'ArrowUp' ? (current <= 0 ? last : current - 1) : (current + 1) % items.length
+    items[e.key === 'Home' ? 0 : e.key === 'End' ? last : next].focus()
+  }
+  return (
+    <div className="delay" onKeyDown={navigate}>
+      <button popoverTarget="delay-menu" aria-haspopup="menu">
+        <Timer />
+        延时截图
+        <ChevronDown className="dropdown-arrow" />
+      </button>
+      <div
+        id="delay-menu"
+        ref={menu}
+        role="menu"
+        aria-label="延时截图"
+        popover="auto"
+        onToggle={(e) => {
+          if (e.newState === 'open' && !e.currentTarget.matches(':focus-within'))
+            e.currentTarget.querySelector('button')?.focus()
+        }}
+      >
+        {[3, 5, 10].map((n) => (
+          <button
+            key={n}
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => {
+              menu.current?.hidePopover()
+              choose(n)
+            }}
+          >
+            <Timer />
+            {n} 秒后截图
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+type Panel = 'settings' | 'keys' | 'clear' | 'permission' | null
 export function Home() {
   const [state, update] = useState<State>()
   const [panel, set] = useState<Panel>(null)
@@ -91,7 +142,6 @@ export function Home() {
   }, [])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape' && panel === 'delay') dismiss()
       if (panel) return
       if (e.ctrlKey || e.metaKey) {
         if (e.code === 'KeyV') {
@@ -210,32 +260,7 @@ export function Home() {
           <Monitor />
           全屏截图
         </button>
-        <div className="delay">
-          <button onClick={() => set(panel === 'delay' ? null : 'delay')}>
-            <Timer />
-            延时截图
-            <ChevronDown />
-          </button>
-          {panel === 'delay' && (
-            <>
-              <div className="catch" onClick={dismiss} />
-              <div className="popover">
-                {[3, 5, 10].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => {
-                      dismiss()
-                      void run(() => api.start('area', n))
-                    }}
-                  >
-                    <Timer />
-                    {n} 秒后截图
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+        <DelayMenu choose={(seconds) => run(() => api.start('area', seconds))} />
         <button
           title={'贴出剪贴板中的图片或文字' + hint(prefs.pinKey, prefs.pinKeyEnabled)}
           onClick={() => run(() => api.paste(true))}

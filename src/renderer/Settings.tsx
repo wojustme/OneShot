@@ -1,4 +1,5 @@
-import { useEffect, useId, useState, type KeyboardEvent } from 'react'
+import { createElement, useEffect, useId, useState, type KeyboardEvent } from 'react'
+import { ChevronDown, Monitor, Moon, Sun } from 'lucide-react'
 import {
   shortcutDefaults,
   shortcuts,
@@ -8,6 +9,12 @@ import {
   type Preferences,
 } from '../shared/model'
 import { api, errorText, Keys, Modal, mod } from './common'
+
+const themes = [
+  { value: 'system', label: '跟随系统', Icon: Monitor },
+  { value: 'light', label: '浅色', Icon: Sun },
+  { value: 'dark', label: '深色', Icon: Moon },
+] as const
 
 type SwitchProps = {
   label: string
@@ -129,13 +136,21 @@ export function Settings({ state, update, close, keysOnly }: SettingsProps) {
             <div className="row">
               <span>外观</span>
               <select
+                className="theme-select"
                 aria-label="外观"
                 value={prefs.theme}
                 onChange={(e) => save({ theme: e.target.value as Preferences['theme'] })}
               >
-                <option value="system">跟随系统</option>
-                <option value="light">浅色</option>
-                <option value="dark">深色</option>
+                <button type="button">
+                  {createElement('selectedcontent')}
+                  <ChevronDown className="dropdown-arrow" />
+                </button>
+                {themes.map(({ value, label, Icon }) => (
+                  <option key={value} value={value}>
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </option>
+                ))}
               </select>
             </div>
             <LoginToggle />
