@@ -71,7 +71,9 @@ function DelayMenu({ choose }: { choose: (seconds: number) => void }) {
   return (
     <div className="delay" onKeyDown={navigate}>
       <button popoverTarget="delay-menu" aria-haspopup="menu">
-        <Timer />
+        <span className="action-icon" aria-hidden="true">
+          <Timer />
+        </span>
         延时截图
         <ChevronDown className="dropdown-arrow" />
       </button>
@@ -253,11 +255,15 @@ export function Home() {
       </section>
       <nav className="actions">
         <button onClick={() => run(() => api.start('window'))}>
-          <AppWindow />
+          <span className="action-icon" aria-hidden="true">
+            <AppWindow />
+          </span>
           窗口截图
         </button>
         <button onClick={() => run(() => api.start('full'))}>
-          <Monitor />
+          <span className="action-icon" aria-hidden="true">
+            <Monitor />
+          </span>
           全屏截图
         </button>
         <DelayMenu choose={(seconds) => run(() => api.start('area', seconds))} />
@@ -265,11 +271,15 @@ export function Home() {
           title={'贴出剪贴板中的图片或文字' + hint(prefs.pinKey, prefs.pinKeyEnabled)}
           onClick={() => run(() => api.paste(true))}
         >
-          <ClipboardPaste />
+          <span className="action-icon" aria-hidden="true">
+            <ClipboardPaste />
+          </span>
           剪贴板贴图
         </button>
         <button onClick={() => run(api.open)}>
-          <FolderOpen />
+          <span className="action-icon" aria-hidden="true">
+            <FolderOpen />
+          </span>
           打开图片
         </button>
       </nav>
@@ -278,6 +288,7 @@ export function Home() {
           <h2>
             <History />
             最近截图
+            {items.length > 0 && <span className="count-pill">{items.length}</span>}
           </h2>
           {items.length > 0 && (
             <button className="clear" onClick={() => set('clear')}>
@@ -350,7 +361,13 @@ export function Home() {
         </div>
       )}
       {(panel === 'settings' || panel === 'keys') && (
-        <Settings keysOnly={panel === 'keys'} state={state} update={update} close={dismiss} />
+        <Settings
+          keysOnly={panel === 'keys'}
+          switchTab={(k) => set(k ? 'keys' : 'settings')}
+          state={state}
+          update={update}
+          close={dismiss}
+        />
       )}
       {panel === 'clear' && (
         <Modal title="清空截图记录？" close={dismiss}>

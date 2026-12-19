@@ -29,7 +29,19 @@ export function Keys({ value }: { value: string }) {
     </span>
   )
 }
-export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Modal({
+  title,
+  close,
+  className,
+  headerExtra,
+  children,
+}: {
+  title: string
+  close: () => void
+  className?: string
+  headerExtra?: ReactNode
+  children: ReactNode
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     dialog.current?.showModal()
@@ -38,6 +50,7 @@ export function Modal({ title, close, children }: { title: string; close: () => 
   return (
     <dialog
       ref={dialog}
+      className={className}
       onCancel={(e) => {
         e.preventDefault()
         close()
@@ -47,9 +60,10 @@ export function Modal({ title, close, children }: { title: string; close: () => 
       }}
     >
       <div className="modal">
-        <header>
+        <header className="modal-head">
           <h2>{title}</h2>
-          <button className="icon" aria-label="关闭" onClick={close}>
+          {headerExtra}
+          <button className="icon close-btn" aria-label="关闭" onClick={close}>
             <X />
           </button>
         </header>
