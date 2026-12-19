@@ -25,6 +25,7 @@ mac:
     - from: dist/ocr-mac
       to: ocr-mac
   extendInfo:
+    LSUIElement: true
     NSScreenCaptureUsageDescription: OneShot 在你主动截图或录屏时读取所选的屏幕画面。
 win:
   target: nsis

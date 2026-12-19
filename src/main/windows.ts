@@ -1,4 +1,11 @@
-import { BrowserWindow, screen, ipcMain, type BrowserWindowConstructorOptions, type Display } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  screen,
+  ipcMain,
+  type BrowserWindowConstructorOptions,
+  type Display,
+} from 'electron'
 import { join } from 'node:path'
 import type { Api, Init, Signal } from '../shared/model'
 import { frameURL, type Frame } from './frames'
@@ -80,6 +87,7 @@ on('init', ['editor', 'picker', 'home', 'pin', 'session', 'countdown'], (win) =>
 export function show(win: BrowserWindow) {
   if (win.isDestroyed()) return
   if (win.isMinimized()) win.restore()
+  if (mac) app.focus({ steal: true })
   win.show()
   win.focus()
 }

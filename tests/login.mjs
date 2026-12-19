@@ -15,6 +15,8 @@ export async function verifyLogin(executablePath) {
     const { conflicts, prefs } = await home.evaluate(() => window.shot.state())
     const profile = await app.evaluate(({ app }) => app.getPath('userData'))
     assert.equal(await visible(), false)
+    if (process.platform === 'darwin')
+      assert.equal(await app.evaluate(({ app }) => app.dock?.isVisible()), false)
     assert.equal(existsSync(join(profile, 'shots')), false, 'history must wait for the first show')
     if (!conflicts.includes(prefs.captureKey)) {
       assert.ok(
@@ -26,6 +28,8 @@ export async function verifyLogin(executablePath) {
     await app.evaluate(({ app }) => app.emit('second-instance', {}, []))
     await until(visible)
     await home.waitForSelector('.capture')
+    if (process.platform === 'darwin')
+      assert.equal(await app.evaluate(({ app }) => app.dock?.isVisible()), false)
     await until(() => existsSync(join(profile, 'shots')))
     if (!executablePath) assert.equal(await home.evaluate(() => window.shot.loginItem()), 'unavailable')
 

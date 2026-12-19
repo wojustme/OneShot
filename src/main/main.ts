@@ -9,7 +9,7 @@ import { copyImage, pasteContent } from './clipboard'
 import { save } from './files'
 import { pinImage, pinText, setupPins, pinStatus } from './pins'
 import * as store from './store'
-import { asset, create, on, send, show } from './windows'
+import { create, on, send, show } from './windows'
 import { Workflow } from './workflow'
 import { shortcuts, type Capture, type Preferences } from '../shared/model'
 
@@ -17,7 +17,8 @@ app.name = 'OneShot'
 if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(windowsAppId)
 let quitting = false
 if (!app.requestSingleInstanceLock()) app.quit()
-else
+else {
+  if (mac) app.dock?.hide()
   app
     .whenReady()
     .then(boot)
@@ -25,6 +26,7 @@ else
       dialog.showErrorBox('OneShot', String(error))
       app.quit()
     })
+}
 
 function boot() {
   setupFrames()
@@ -32,7 +34,6 @@ function boot() {
   let prefs = store.preferences()
   let conflicts: string[] = []
   nativeTheme.themeSource = prefs.theme
-  if (mac && !app.isPackaged) app.dock?.setIcon(asset('icon.png'))
   const home = create(
     { kind: 'home' },
     {

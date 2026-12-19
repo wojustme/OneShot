@@ -1,4 +1,5 @@
 import { app, dialog, nativeImage, type BrowserWindow, type NativeImage } from 'electron'
+import { mac } from './capture'
 import { decode, type Picture } from './image'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -29,6 +30,7 @@ export async function destination(win: BrowserWindow, movie: boolean) {
   ]
     .map((n) => String(n).padStart(2, '0'))
     .join('-')
+  if (mac) app.focus({ steal: true })
   const result = await dialog.showSaveDialog(win, {
     title: movie ? '保存录屏' : '保存图片',
     defaultPath: join(

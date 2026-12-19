@@ -17,6 +17,13 @@ try {
   assert.equal(await home.evaluate(async () => (await window.shot.state()).version), version)
   const resources = await app.evaluate(() => process.resourcesPath)
   await access(join(resources, process.platform === 'darwin' ? 'ocr-mac' : 'ocr.ps1'))
+  if (process.platform === 'darwin') {
+    assert.equal(await app.evaluate(({ app }) => app.dock?.isVisible()), false)
+    assert.match(
+      await readFile(join(resources, '..', 'Info.plist'), 'utf8'),
+      /<key>LSUIElement<\/key>\s*<true\/>/,
+    )
+  }
   await verifyDropdowns(home)
 
   // Only exercise the native registration on disposable GitHub-hosted runners.
