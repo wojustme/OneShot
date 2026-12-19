@@ -5,18 +5,17 @@
 
 OneShot 是一款适用于 **macOS 和 Windows** 的中文截图工具。可以框选屏幕、标注图片、拼接长截图，也可以把图片和文字置顶在桌面上。截图、录屏和文字识别都在本机完成。
 
-[下载 macOS 通用版](https://github.com/wojustme/OneShot/releases/download/v0.2.1/OneShot-0.2.1-mac-universal.dmg) · [下载 Windows x64 版](https://github.com/wojustme/OneShot/releases/download/v0.2.1/OneShot-0.2.1-win-x64-Setup.exe) · [安装说明](#安装与启动) · [快捷键](#截图和标注) · [开发与发布](READMD.md) · [反馈问题](https://github.com/wojustme/OneShot/issues)
+[下载 macOS 通用版](https://github.com/wojustme/OneShot/releases/download/v0.2.2/OneShot-0.2.2-mac-universal.dmg) · [下载 Windows x64 版](https://github.com/wojustme/OneShot/releases/download/v0.2.2/OneShot-0.2.2-win-x64-Setup.exe) · [安装说明](#安装与启动) · [快捷键](#截图和标注) · [开发与发布](READMD.md) · [反馈问题](https://github.com/wojustme/OneShot/issues)
 
 ![OneShot 主窗口](docs/home.png)
 
-## v0.2.1 更新
+## v0.2.2 更新
 
-- **开机启动** · 可在「偏好设置」中开启，默认关闭。登录后 OneShot 在后台待命，手动打开时再显示主窗口并加载历史。
-- **快捷键独立开关** · 截图、剪贴板贴图和贴图显隐可以分别停用，原有按键组合会保留。升级后无需重新配置。
-- **下拉菜单** · 外观选择新增主题图标和选中标记，延时截图支持方向键选择、Enter 确认和 Esc 收起。修复了切换主题时文字短暂显示旧值的问题。
-- **大图与录屏** · 历史预览按需加载，减少高分辨率截图和标注时的重复处理。录屏分块保存，全部写入完成后才替换目标文件。
+- **macOS 纯菜单栏常驻** · 运行时仅显示在顶部菜单栏，不再占用程序坞（Dock）或出现在 `Cmd + Tab` 列表中。从菜单栏、全局快捷键或贴图菜单唤起窗口与保存面板时自动前置聚焦。
+- **全新偏好设置与快捷键面板** · 采用分组内嵌卡片与双列开关网格，配备语义图标、3D 立体键帽与录制高亮光环。弹窗顶栏新增「常规偏好 / 快捷键一览」分段切换，双栏速查表一屏展示全部截图与标注快捷键。
+- **首页与深色模式升级** · 升级快捷功能磁贴、顶栏胶囊、历史截图数量角标与毛玻璃悬浮操作栏，优化深色模式下的山湖横幅和空状态插画对比度。
 
-[完整发布说明](https://github.com/wojustme/OneShot/releases/tag/v0.2.1) · [性能实测](#性能实测) · [与 v0.2.0 比较](https://github.com/wojustme/OneShot/compare/v0.2.0...v0.2.1)
+[完整发布说明](https://github.com/wojustme/OneShot/releases/tag/v0.2.2) · [性能实测](#性能实测) · [与 v0.2.1 比较](https://github.com/wojustme/OneShot/compare/v0.2.1...v0.2.2)
 
 ## 第一次截图
 
@@ -32,16 +31,16 @@ OneShot 是一款适用于 **macOS 和 Windows** 的中文截图工具。可以�
 
 选择对应系统的安装包。升级前，请先从菜单栏或系统托盘退出正在运行的 OneShot。
 
-| 系统 | v0.2.1 安装包 | 安装方法 |
+| 系统 | v0.2.2 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS · Apple 芯片与 Intel | [下载 DMG](https://github.com/wojustme/OneShot/releases/download/v0.2.1/OneShot-0.2.1-mac-universal.dmg) | 打开磁盘映像，把 OneShot 拖入「应用程序」，然后推出磁盘映像 |
-| Windows · x64 | [下载 EXE](https://github.com/wojustme/OneShot/releases/download/v0.2.1/OneShot-0.2.1-win-x64-Setup.exe) | 运行安装向导，选择安装目录，按提示完成安装 |
+| macOS · Apple 芯片与 Intel | [下载 DMG](https://github.com/wojustme/OneShot/releases/download/v0.2.2/OneShot-0.2.2-mac-universal.dmg) | 打开磁盘映像，把 OneShot 拖入「应用程序」，然后推出磁盘映像 |
+| Windows · x64 | [下载 EXE](https://github.com/wojustme/OneShot/releases/download/v0.2.2/OneShot-0.2.2-win-x64-Setup.exe) | 运行安装向导，选择安装目录，按提示完成安装 |
 
-Mac 包使用临时签名，尚未通过 Apple 公证。Windows 安装包未进行代码签名，系统可能提示来源未验证。请从本仓库下载，可用 [SHA256SUMS.txt](https://github.com/wojustme/OneShot/releases/download/v0.2.1/SHA256SUMS.txt) [校验安装包](READMD.md#校验安装包)。
+Mac 包使用临时签名，尚未通过 Apple 公证。Windows 安装包未进行代码签名，系统可能提示来源未验证。请从本仓库下载，可用 [SHA256SUMS.txt](https://github.com/wojustme/OneShot/releases/download/v0.2.2/SHA256SUMS.txt) [校验安装包](READMD.md#校验安装包)。
 
 - **首次截图** · macOS 提示时，在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」中允许 OneShot，再退出并重新打开。开发运行时可能显示为 Electron。只标注本地图片无需录屏权限。
 - **开机启动** · 在首页右上角的「偏好设置」中打开「开机启动」。下次登录后，直接按已启用的截图快捷键即可开始截图。
-- **常驻与退出** · 关闭主窗口后，已开启的快捷键仍可用。从 macOS 菜单栏或 Windows 系统托盘打开主窗口、截图、贴图或退出。
+- **常驻与退出** · macOS 版仅常驻顶部菜单栏，不占用程序坞；关闭主窗口后，已开启的快捷键仍可用。从 macOS 菜单栏或 Windows 系统托盘打开主窗口、截图、贴图或退出。
 
 如果开机启动未生效，Mac 请先将 OneShot 移到「应用程序」再打开，并在「系统设置 → 通用 → 登录项与扩展」中检查 OneShot。Windows 可在「设置 → 应用 → 启动」中检查。返回 OneShot 的偏好设置时，开关会重新读取系统状态。
 
